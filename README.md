@@ -4,11 +4,11 @@ Lucent is a personal financial companion presented through a compact desktop dev
 first deliverable is a browser-based simulator: a matte graphite device with a monochrome
 OLED screen, a rotary dial and a main button, showing five fictional ZAR screens.
 
-> Status: **Milestone 1 — device shell implemented.** The simulator boots to Overview, navigates
-> all five screens with the dial or arrow keys, refreshes with the main button or `R`, and
-> acknowledges alerts with a long press or `A`. A scenario panel switches between healthy,
-> warning and critical demo presets. XState, the full scenario matrix, stale/disconnected data
-> and Investec integration are later milestones (see [Known gaps](#known-gaps)).
+> Status: **Milestone 2 — device behaviour implemented.** The simulator boots to Overview,
+> navigates all five screens with the dial or arrow keys, refreshes with the main button or `R`,
+> acknowledges alerts with a long press or `A`, and handles a simulated connection loss with a
+> stale banner (last-known data) or a no-data panel. XState owns the device lifecycle; the full
+> scenario matrix, Investec integration and E2E are later milestones (see [Known gaps](#known-gaps)).
 
 ## What it is / is not
 
@@ -63,6 +63,9 @@ pnpm start
 | `format`       | `prettier --write .` | format                        |
 | `format:check` | `prettier --check .` | verify formatting             |
 
+Current gate: 55 tests across 7 files, plus lint, typecheck, Prettier and a production build,
+all passing.
+
 ## Device controls
 
 | Control                        | Behaviour                                                    |
@@ -80,6 +83,11 @@ pnpm start
 Keyboard shortcuts ignore input fields, textareas, selects and contenteditable elements.
 The scenario panel is for demonstration and testing; it is not a banking action.
 
+The panel's **Simulate connection loss** control is demo-only: it disconnects the device and
+shows a `CONNECTION LOST` banner over the last-known data. The main button or **Reconnect**
+retries. If the very first load never succeeds, the device shows an `OFFLINE` / no-data panel
+instead of a stale banner.
+
 ## Demo data and scenarios
 
 - Fictional ZAR data for two accounts (Everyday cheque and an Emergency fund), four upcoming
@@ -90,6 +98,10 @@ The scenario panel is for demonstration and testing; it is not a banking action.
 - Demo mode is labelled in the app header, on every device screen (`DEMO · <timestamp>`) and in
   the scenario panel (`Simulated`). Data is generated from the current date, so commitments and
   relative days stay realistic; fixed-date tests are deterministic.
+- A **Simulate connection loss** control demonstrates the stale state: the device keeps showing
+  last-known data with a `CONNECTION LOST` banner and the simulated reason; retry with the main
+  button or **Reconnect**. The no-data panel is covered by component tests when the first load
+  fails.
 - The demo provider is behind the `FinanceProvider` interface, so a live provider can replace it
   without changing the device or domain code.
 
@@ -102,16 +114,18 @@ lucent/
 │   ├── app/              # App Router: layout, page, globals.css, favicon
 │   ├── components/       # DemoBadge, KeyboardHelp, ScenarioPanel
 │   ├── features/device/
-│   │   ├── Device.tsx    # renderer: enclosure, display, dial, button, LED
-│   │   ├── Simulator.tsx # composition: device + scenario panel + keyboard help
-│   │   ├── useSimulator.ts # boot, provider load, refresh and preset state
+│   │   ├── Device.tsx        # renderer: enclosure, display, dial, button, LED, stale banner
+│   │   ├── Simulator.tsx     # composition: device + scenario panel + keyboard help
+│   │   ├── useSimulator.ts   # XState actor wiring: boot, load, refresh, presets
 │   │   ├── device.module.css
-│   │   ├── screens/      # Overview, Spending, Commitments, Savings, Notifications
+│   │   ├── screens/          # Overview, Spending, Commitments, Savings, Notifications
 │   │   ├── useSimulator.test.tsx
 │   │   └── Simulator.test.tsx
 │   ├── lib/              # format.ts (device money/time formatting)
 │   ├── server/
-│   │   ├── domain/       # finance.ts, health.ts, device.ts (reducer, phases)
+│   │   ├── domain/
+│   │   │   ├── finance.ts, health.ts, device.ts (model, phases, events)
+│   │   │   └── deviceMachine.ts (XState lifecycle) + deviceMachine.test.ts
 │   │   └── infrastructure/ # financeProvider.ts, demoProvider.ts, demoData.ts
 │   └── test/             # Vitest setup
 ├── .env.example          # reserved, empty Investec variables (not used yet)
@@ -127,16 +141,17 @@ dependency; the hook injects a `FinanceProvider` so component tests can use a de
 
 - Domain logic must not import React, Next.js UI components, or browser-only APIs.
 - The device renderer receives state and renders it; it must not calculate financial health.
-- User interactions dispatch explicit events to the device reducer/controller.
+- User interactions dispatch explicit events to the XState device actor; the domain model stays
+  React-free.
 - Data providers sit behind a common interface so demo and Investec data share one app.
 - Investec credentials and API calls stay server-side; secrets never reach client bundles.
 
 ## Roadmap
 
 - M0 — foundation: tooling, docs, licence, env example, test command. Complete.
-- M1 — device shell: five screens, mock data, mouse/keyboard, responsive layout. Complete
-  (this milestone).
-- M2 — device behaviour: XState lifecycle, refresh/acknowledge/connection-failure tests.
+- M1 — device shell: five screens, mock data, mouse/keyboard, responsive layout. Complete.
+- M2 — device behaviour: XState lifecycle, refresh/acknowledge/connection-failure tests,
+  stale/no-data states and a simulated connection-loss control. Complete.
 - M3 — financial simulation: full scenario matrix, deterministic calculations, thresholds,
   stale/disconnected data and reconnect.
 - M4 — Investec integration: server-side provider, mapping, errors, safe refresh.
@@ -146,10 +161,9 @@ Later: desktop overlay (Electron is likely) and optional hardware/Wokwi simulati
 
 ## Known gaps
 
-- XState is not used yet; the device uses a plain reducer and will port the same event union in M2.
-- The full seven-scenario matrix, stale/disconnected data handling and reconnect are not
-  implemented (M3/M4). A failed refresh restores the prior phase and records the error in the
-  scenario panel.
+- The full seven-scenario matrix is not implemented; the demo exposes three presets plus a
+  simulated connection loss. A failed refresh shows a stale banner with last-known data (or a
+  no-data panel when nothing has loaded) and the error; retry with the main button or Reconnect.
 - Investec integration, authentication and server-side secrets are not implemented (M4).
 - No payments, transfers or money movement exist or are planned in the initial product.
 - Health thresholds are provisional demo defaults (85% of budget warns; R 2,500.00 is critical)
