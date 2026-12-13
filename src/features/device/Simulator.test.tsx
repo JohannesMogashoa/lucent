@@ -290,4 +290,23 @@ describe("Simulator", () => {
     expect(screen.getByTestId("screen-no-data")).toHaveTextContent("CONNECTION LOST");
     expect(screen.queryByTestId("screen-overview")).toBeNull();
   });
+
+  it("retries from disconnected and returns to ready when the refresh succeeds", async () => {
+    const { provider, resolveRefresh } = controllableProvider("healthy");
+    await renderSimulator("healthy", { provider });
+
+    fireEvent.click(screen.getByTestId("simulate-offline"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "disconnected");
+
+    const mainButton = screen.getByTestId("main-button");
+    fireEvent.pointerDown(mainButton, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(mainButton, { clientX: 100, clientY: 100 });
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "reconnecting");
+
+    resolveRefresh(createDemoSnapshot(new Date(), "healthy"));
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready"),
+    );
+    expect(screen.queryByTestId("stale-banner")).toBeNull();
+  });
 });

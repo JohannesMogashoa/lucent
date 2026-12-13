@@ -44,6 +44,8 @@ export function Simulator({ initialPreset = "healthy", provider, bootMs, holdMs 
           <ScenarioPanel
             preset={preset}
             onChange={setPreset}
+            onConnectionLost={() => send({ type: "CONNECTION_LOST", message: "Simulated offline" })}
+            phase={state.device.phase}
             lastUpdatedAt={state.device.lastUpdatedAt}
             refreshError={state.device.refreshError}
           />

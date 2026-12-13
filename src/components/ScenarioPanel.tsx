@@ -1,3 +1,4 @@
+import type { DevicePhase } from "../server/domain/device";
 import type { DemoPresetId } from "../server/infrastructure/demoData";
 
 const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = [
@@ -6,9 +7,13 @@ const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = 
   { id: "critical", label: "Low balance", detail: "Red · R 1,250.00 available" },
 ];
 
+const isStale = (phase: DevicePhase) => phase === "disconnected" || phase === "reconnecting";
+
 interface ScenarioPanelProps {
   preset: DemoPresetId;
   onChange: (preset: DemoPresetId) => void;
+  onConnectionLost: () => void;
+  phase: DevicePhase;
   lastUpdatedAt: string | null;
   refreshError: string | null;
 }
@@ -16,6 +21,8 @@ interface ScenarioPanelProps {
 export function ScenarioPanel({
   preset,
   onChange,
+  onConnectionLost,
+  phase,
   lastUpdatedAt,
   refreshError,
 }: ScenarioPanelProps) {
@@ -24,7 +31,7 @@ export function ScenarioPanel({
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-semibold">Demo scenarios</h2>
         <span className="text-muted font-mono text-[10px] tracking-[0.16em] uppercase">
-          Simulated
+          {isStale(phase) ? (phase === "disconnected" ? "Offline" : "Reconnecting") : "Simulated"}
         </span>
       </div>
       <p className="text-muted mt-1 text-xs">Scenario controls, not banking actions.</p>
@@ -43,6 +50,19 @@ export function ScenarioPanel({
           </button>
         ))}
       </div>
+      <button
+        type="button"
+        data-testid="simulate-offline"
+        onClick={onConnectionLost}
+        className="border-line bg-paper hover:border-ink mt-3 rounded-xl border px-3 py-2 text-left transition-colors"
+      >
+        <span className="block text-sm font-medium">Simulate connection lost</span>
+        <span className="text-muted block text-xs">
+          {isStale(phase)
+            ? "Still offline — press the device button to retry."
+            : "Demo only · shows last-known data as stale."}
+        </span>
+      </button>
       <p className="text-muted mt-3 font-mono text-[11px]">
         Last updated:{" "}
         {lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString("en-ZA") : "not yet"}
