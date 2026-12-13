@@ -29,6 +29,7 @@ export interface SimulatorState {
 
 export type SimulatorEvent =
   | { type: "BOOTED" }
+  | { type: "SNAPSHOT_READY"; snapshot: FinanceSnapshot }
   | { type: "SCREEN_NEXT" }
   | { type: "SCREEN_PREV" }
   | { type: "ALERT_SELECTED"; notificationId: string }
@@ -81,6 +82,25 @@ export function reducer(state: SimulatorState, event: SimulatorEvent): Simulator
       return state.device.phase === "booting"
         ? { ...state, device: { ...state.device, phase: phaseFor(state.health, state.finance) } }
         : state;
+
+    case "SNAPSHOT_READY": {
+      const health = evaluateHealth(event.snapshot);
+      const selectedStillExists = event.snapshot.notifications.some(
+        (notification) => notification.id === state.device.selectedNotificationId,
+      );
+      return {
+        ...state,
+        finance: event.snapshot,
+        health,
+        device: {
+          ...state.device,
+          phase: state.device.phase === "booting" ? "booting" : phaseFor(health, event.snapshot),
+          lastUpdatedAt: event.snapshot.asOf,
+          refreshError: null,
+          selectedNotificationId: selectedStillExists ? state.device.selectedNotificationId : null,
+        },
+      };
+    }
 
     case "SCREEN_NEXT":
     case "SCREEN_PREV": {

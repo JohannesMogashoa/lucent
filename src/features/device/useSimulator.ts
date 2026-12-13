@@ -8,6 +8,9 @@ import { createInitialState, reducer } from "../../server/domain/device";
 
 const DEFAULT_BOOT_MS = 600;
 
+/** Deterministic placeholder so the first render (and prerender) matches on server and client. */
+const PLACEHOLDER_NOW = new Date("2026-01-01T00:00:00.000Z");
+
 export interface UseSimulatorOptions {
   initialPreset?: DemoPresetId;
   provider?: FinanceProvider;
@@ -18,10 +21,28 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
   const { initialPreset = "healthy", provider, bootMs = DEFAULT_BOOT_MS } = options;
   const [preset, setPresetState] = useState<DemoPresetId>(initialPreset);
   const [state, dispatch] = useReducer(reducer, undefined, () =>
-    createInitialState(createDemoSnapshot(new Date(), initialPreset)),
+    createInitialState(createDemoSnapshot(PLACEHOLDER_NOW, initialPreset)),
   );
   const requestRef = useRef(0);
+  const hasLoadedRef = useRef(false);
   const activeProvider = useMemo(() => provider ?? createDemoProvider(preset), [provider, preset]);
+
+  useEffect(() => {
+    if (hasLoadedRef.current) return;
+    hasLoadedRef.current = true;
+    const initialProvider = activeProvider;
+    void initialProvider.getSnapshot(new Date()).then(
+      (snapshot) => {
+        dispatch({ type: "SNAPSHOT_READY", snapshot });
+      },
+      (error: unknown) => {
+        dispatch({
+          type: "REFRESH_FAILED",
+          message: error instanceof Error ? error.message : "Refresh failed.",
+        });
+      },
+    );
+  }, [activeProvider]);
 
   useEffect(() => {
     if (bootMs <= 0) {

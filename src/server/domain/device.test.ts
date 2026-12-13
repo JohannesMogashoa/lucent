@@ -170,4 +170,22 @@ describe("device reducer", () => {
     expect(changed.device.refreshError).toBeNull();
     expect(changed.health).toBe("critical");
   });
+
+  it("applies SNAPSHOT_READY and keeps the boot phase until boot completes", () => {
+    const next = createDemoSnapshot(now, "critical");
+    const updated = reducer(readyState("healthy"), { type: "SNAPSHOT_READY", snapshot: next });
+    expect(updated.finance).toBe(next);
+    expect(updated.health).toBe("critical");
+    expect(updated.device.lastUpdatedAt).toBe(next.asOf);
+    expect(updated.device.phase).toBe("booting");
+  });
+
+  it("resolves the phase from the loaded snapshot when not booting", () => {
+    const current = booted("healthy");
+    const next = createDemoSnapshot(now, "warning");
+    const updated = reducer(current, { type: "SNAPSHOT_READY", snapshot: next });
+    expect(updated.device.phase).toBe("alerting");
+    expect(updated.device.lastUpdatedAt).toBe(next.asOf);
+    expect(updated.device.refreshError).toBeNull();
+  });
 });
