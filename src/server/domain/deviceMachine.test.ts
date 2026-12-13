@@ -36,6 +36,13 @@ function warningId(finance: SimulatorState["finance"]): string {
 }
 
 describe("device machine lifecycle", () => {
+  it("starts booting on the overview with no last-updated timestamp", () => {
+    const { snapshot } = setup("healthy");
+    expect(snapshot().device.phase).toBe("booting");
+    expect(snapshot().device.screen).toBe("overview");
+    expect(snapshot().device.lastUpdatedAt).toBeNull();
+    expect(snapshot().device.refreshError).toBeNull();
+  });
   it("stays booting until BOOTED and then resolves healthy to ready", () => {
     const { actor, snapshot } = setup("healthy");
     expect(snapshot().device.phase).toBe("booting");
@@ -107,6 +114,22 @@ describe("device machine lifecycle", () => {
     expect(snapshot().device.screen).toBe("overview");
   });
 
+  it("wraps navigation backwards from overview to notifications", () => {
+    const { actor, snapshot } = boot("healthy");
+    actor.send({ type: "SCREEN_PREV" });
+    expect(snapshot().device.screen).toBe("notifications");
+    actor.send({ type: "SCREEN_NEXT" });
+    expect(snapshot().device.screen).toBe("overview");
+  });
+
+  it("ignores a second refresh request while refreshing", () => {
+    const { actor, snapshot } = boot("healthy");
+    actor.send({ type: "REFRESH_REQUESTED" });
+    const refreshing = snapshot();
+    actor.send({ type: "REFRESH_REQUESTED" });
+    expect(snapshot()).toEqual(refreshing);
+  });
+
   it("applies a successful refresh, recomputes the phase and clears errors", () => {
     const { actor, snapshot } = boot("healthy");
     actor.send({ type: "REFRESH_REQUESTED" });
@@ -171,6 +194,19 @@ describe("device machine lifecycle", () => {
     expect(snapshot()).toEqual(before);
   });
 
+  it("acknowledging an info notification leaves the phase ready", () => {
+    const { actor, snapshot } = boot("healthy");
+    const info = snapshot().finance.notifications.find(
+      (notification) => notification.severity === "info",
+    )!;
+    actor.send({ type: "ALERT_ACKNOWLEDGED", notificationId: info.id });
+    expect(snapshot().device.phase).toBe("ready");
+    expect(
+      snapshot().finance.notifications.find((notification) => notification.id === info.id)
+        ?.acknowledged,
+    ).toBe(true);
+  });
+
   it("only selects alerts on the notifications screen", () => {
     const { actor, snapshot } = boot("warning");
     const id = warningId(snapshot().finance);
@@ -203,10 +239,13 @@ describe("device machine lifecycle", () => {
     expect(snapshot().health).toBe("healthy");
 
     actor.send({ type: "REFRESH_REQUESTED" });
-    actor.send({ type: "SCENARIO_CHANGED", snapshot: createDemoSnapshot(now, "critical") });
+    const critical = createDemoSnapshot(now, "critical");
+    actor.send({ type: "SCENARIO_CHANGED", snapshot: critical });
     expect(snapshot().device.phase).toBe("alerting");
     expect(snapshot().device.screen).toBe("overview");
     expect(snapshot().device.refreshError).toBeNull();
+    expect(snapshot().health).toBe("critical");
+    expect(snapshot().device.lastUpdatedAt).toBe(critical.asOf);
   });
 
   it("allows navigation while disconnected but blocks it while reconnecting", () => {
