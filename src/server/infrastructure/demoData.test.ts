@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { summariseMonth } from "../domain/finance";
 import { createDemoSnapshot, type DemoPresetId } from "./demoData";
+import { createDemoProvider } from "./demoProvider";
 
 const now = new Date(2026, 11, 13, 21, 0, 0);
 
@@ -46,6 +47,14 @@ describe("demo data", () => {
     expect(createDemoSnapshot(new Date(now.getTime()), "warning")).toEqual(
       createDemoSnapshot(now, "warning"),
     );
+  });
+
+  it("resolves a demo snapshot through the provider", async () => {
+    const snapshot = await createDemoProvider("critical").getSnapshot(now);
+    expect(snapshot.accounts.find((account) => account.kind === "cheque")?.balanceCents).toBe(
+      125_000,
+    );
+    expect(snapshot.asOf).toBe(now.toISOString());
   });
 
   it("includes current-month dates and excludes rent/savings from spending", () => {
