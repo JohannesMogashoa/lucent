@@ -1,12 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActorRef, useSelector } from "@xstate/react";
 import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructure/demoData";
 import { createDemoProvider } from "../../server/infrastructure/demoProvider";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
 import { DEFAULT_THRESHOLDS, resolveThresholds } from "../../server/domain/health";
 import type { Thresholds } from "../../server/domain/health";
+import {
+  DEFAULT_FRESHNESS_TICK_MS,
+  evaluateFreshness,
+  resolveDisplayFreshness,
+  type FreshnessState,
+} from "../../server/domain/freshness";
 import {
   createInitialState,
   toSimulatorState,
@@ -17,6 +23,9 @@ import { createDeviceMachine } from "../../server/domain/deviceMachine";
 
 const DEFAULT_BOOT_MS = 600;
 
+/** Layout effect on the client, passive effect on the server (no SSR warning). */
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 /** Deterministic placeholder so the first render (and prerender) matches on server and client. */
 const PLACEHOLDER_NOW = new Date("2026-01-01T00:00:00.000Z");
 
@@ -24,6 +33,13 @@ export interface UseSimulatorOptions {
   initialPreset?: DemoPresetId;
   provider?: FinanceProvider;
   bootMs?: number;
+  /**
+   * How old a snapshot may be before the UI calls it stale. Defaults to five
+   * minutes.
+   */
+  staleAfterMs?: number;
+  /** How often the clock advances; defaults to 30 seconds. */
+  tickMs?: number;
   /**
    * Partial thresholds resolved over the defaults. Pass a stable object: an
    * inline literal recreates the machine on every render.
@@ -36,7 +52,14 @@ function errorMessage(error: unknown): string {
 }
 
 export function useSimulator(options: UseSimulatorOptions = {}) {
-  const { initialPreset = "healthy", provider, bootMs = DEFAULT_BOOT_MS, thresholds } = options;
+  const {
+    initialPreset = "healthy",
+    provider,
+    bootMs = DEFAULT_BOOT_MS,
+    staleAfterMs,
+    tickMs = DEFAULT_FRESHNESS_TICK_MS,
+    thresholds,
+  } = options;
 
   // Stable default keeps the machine (and actor) from being rebuilt on unrelated renders.
   const resolvedThresholds = useMemo(
@@ -56,6 +79,30 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
   const actor = useActorRef(machine);
   const state = useSelector(actor, (snapshot) =>
     toSimulatorState(snapshot.context, snapshot.value as DevicePhase),
+  );
+
+  // The clock starts from a deterministic placeholder so prerendering and the
+  // first client render agree; a layout effect then sets the real time before
+  // paint, so the real snapshot is never measured from the placeholder.
+  const [now, setNow] = useState<Date>(PLACEHOLDER_NOW);
+
+  useIsomorphicLayoutEffect(() => {
+    setNow(new Date());
+    const id = window.setInterval(() => setNow(new Date()), tickMs);
+    return () => window.clearInterval(id);
+  }, [tickMs]);
+
+  const freshness = useMemo<FreshnessState>(
+    () =>
+      resolveDisplayFreshness(
+        state.device.phase,
+        evaluateFreshness({
+          now,
+          lastUpdatedAt: state.device.lastUpdatedAt,
+          staleAfterMs,
+        }),
+      ),
+    [state.device.phase, state.device.lastUpdatedAt, now, staleAfterMs],
   );
 
   const requestRef = useRef(0);
@@ -124,5 +171,5 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
     [send],
   );
 
-  return { state, preset, refresh, setPreset, send };
+  return { state, preset, refresh, setPreset, send, freshness };
 }

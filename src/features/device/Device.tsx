@@ -16,6 +16,7 @@ import {
   type SimulatorState,
 } from "../../server/domain/device";
 import { formatDeviceTime } from "../../lib/format";
+import { DEFAULT_STALE_AFTER_MS, type FreshnessState } from "../../server/domain/freshness";
 import { Overview } from "./screens/Overview";
 import { Spending } from "./screens/Spending";
 import { Commitments } from "./screens/Commitments";
@@ -27,6 +28,15 @@ type ScreenProps = { state: SimulatorState; onEvent: (event: SimulatorEvent) => 
 
 function isStale(phase: DevicePhase): boolean {
   return phase === "disconnected" || phase === "reconnecting";
+}
+
+function formatStaleAfter(ms: number): string {
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds % 60 === 0) {
+    const minutes = totalSeconds / 60;
+    return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+  }
+  return `${totalSeconds} second${totalSeconds === 1 ? "" : "s"}`;
 }
 
 function NoDataPanel({ phase, error }: { phase: DevicePhase; error: string | null }) {
@@ -47,20 +57,40 @@ function StaleBanner({
   phase,
   lastUpdatedAt,
   error,
+  freshness,
+  staleAfterMs,
 }: {
   phase: DevicePhase;
   lastUpdatedAt: string;
   error: string | null;
+  freshness: FreshnessState;
+  staleAfterMs: number;
 }) {
+  const connectionStale = isStale(phase);
+  const ageStale = freshness === "stale" && !connectionStale;
+  const title = connectionStale
+    ? phase === "disconnected"
+      ? "CONNECTION LOST"
+      : "RECONNECTING"
+    : "DATA STALE";
+  const meta = [
+    `LAST UPDATED ${formatDeviceTime(lastUpdatedAt)}`,
+    error,
+    ageStale ? `older than ${formatStaleAfter(staleAfterMs)}` : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
+
   return (
-    <div className={styles.staleBanner} data-testid="stale-banner" data-phase={phase}>
-      <span className={styles.staleTitle}>
-        {phase === "disconnected" ? "CONNECTION LOST" : "RECONNECTING"}
-      </span>
-      <span className={styles.meta}>
-        LAST UPDATED {formatDeviceTime(lastUpdatedAt)}
-        {error ? ` · ${error}` : ""}
-      </span>
+    <div
+      className={styles.staleBanner}
+      data-testid="stale-banner"
+      data-phase={phase}
+      data-freshness={freshness}
+      data-reason={ageStale ? "age" : "connection"}
+    >
+      <span className={styles.staleTitle}>{title}</span>
+      <span className={styles.meta}>{meta}</span>
     </div>
   );
 }
@@ -77,13 +107,25 @@ export interface DeviceProps {
   state: SimulatorState;
   onEvent: (event: SimulatorEvent) => void;
   holdMs?: number;
+  freshness: FreshnessState;
+  staleAfterMs?: number;
 }
 
-export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
+export function Device({
+  state,
+  onEvent,
+  holdMs = 600,
+  freshness,
+  staleAfterMs = DEFAULT_STALE_AFTER_MS,
+}: DeviceProps) {
   const Screen = SCREENS_BY_ID[state.device.screen];
   const chequeBalance = state.finance.accounts.find(
     (account) => account.kind === "cheque",
   )?.balanceCents;
+  const connectionStale = isStale(state.device.phase);
+  const ageStale = freshness === "stale" && state.device.lastUpdatedAt !== null;
+  const showStaleBanner = connectionStale || ageStale;
+  const lastUpdatedAt = state.device.lastUpdatedAt;
   const drag = useRef<{
     startX: number;
     startY: number;
@@ -206,12 +248,13 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
       data-testid="device"
       data-health={state.health}
       data-phase={state.device.phase}
+      data-freshness={freshness}
     >
       <div
         className={styles.screen}
         data-testid="screen"
         data-screen={state.device.screen}
-        data-stale={isStale(state.device.phase) ? "true" : undefined}
+        data-stale={showStaleBanner ? "true" : undefined}
         data-balance-cents={state.device.screen === "overview" ? chequeBalance : undefined}
         aria-live="polite"
       >
@@ -220,15 +263,17 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
             <span className={styles.bootWordmark}>LUCENT</span>
             <span className={styles.bootStatus}>BOOTING</span>
           </div>
-        ) : state.device.lastUpdatedAt === null ? (
+        ) : lastUpdatedAt === null ? (
           <NoDataPanel phase={state.device.phase} error={state.device.refreshError} />
         ) : (
           <>
-            {isStale(state.device.phase) ? (
+            {showStaleBanner ? (
               <StaleBanner
                 phase={state.device.phase}
-                lastUpdatedAt={state.device.lastUpdatedAt}
+                lastUpdatedAt={lastUpdatedAt}
                 error={state.device.refreshError}
+                freshness={freshness}
+                staleAfterMs={staleAfterMs}
               />
             ) : null}
             <Screen state={state} onEvent={onEvent} />

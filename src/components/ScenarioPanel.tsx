@@ -1,4 +1,5 @@
 import type { DevicePhase } from "../server/domain/device";
+import type { FreshnessState } from "../server/domain/freshness";
 import type { DemoPresetId } from "../server/infrastructure/demoData";
 
 const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = [
@@ -23,6 +24,8 @@ interface ScenarioPanelProps {
   phase: DevicePhase;
   lastUpdatedAt: string | null;
   refreshError: string | null;
+  /** Defaults to `fresh` so direct renders keep working; Simulator always passes it. */
+  freshness?: FreshnessState;
 }
 
 export function ScenarioPanel({
@@ -33,15 +36,32 @@ export function ScenarioPanel({
   phase,
   lastUpdatedAt,
   refreshError,
+  freshness = "fresh",
 }: ScenarioPanelProps) {
-  const canRetry = isStale(phase);
+  const connectionStale = isStale(phase);
+  const ageStale = !connectionStale && freshness === "stale" && lastUpdatedAt !== null;
+  const canRetry = connectionStale || freshness === "stale";
+  const status = connectionStale
+    ? phase === "disconnected"
+      ? "Offline"
+      : "Reconnecting"
+    : ageStale
+      ? "Stale"
+      : "Simulated";
+  const freshnessLabel = !lastUpdatedAt
+    ? "No data"
+    : freshness === "stale"
+      ? "Stale"
+      : freshness === "unavailable"
+        ? "No data"
+        : "Fresh";
 
   return (
     <section className="border-line bg-surface rounded-2xl border p-4">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-semibold">Demo scenarios</h2>
         <span className="text-muted font-mono text-[10px] tracking-[0.16em] uppercase">
-          {isStale(phase) ? (phase === "disconnected" ? "Offline" : "Reconnecting") : "Simulated"}
+          {status}
         </span>
       </div>
       <p className="text-muted mt-1 text-xs">Scenario controls, not banking actions.</p>
@@ -75,13 +95,17 @@ export function ScenarioPanel({
         </span>
         <span className="text-muted block text-xs">
           {canRetry
-            ? "Still offline — press to retry and restore current data."
+            ? connectionStale
+              ? "Still offline — press to retry and restore current data."
+              : "Data is older than the threshold — press to refresh and restore current data."
             : "Demo only · shows last-known data as stale."}
         </span>
       </button>
       <p className="text-muted mt-3 font-mono text-[11px]" data-testid="last-updated">
-        Last updated:{" "}
-        {lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString("en-ZA") : "not yet"}
+        Updated:{" "}
+        {lastUpdatedAt
+          ? `${new Date(lastUpdatedAt).toLocaleTimeString("en-ZA")} · ${freshnessLabel}`
+          : "not yet · No data"}
       </p>
       {refreshError ? (
         <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">

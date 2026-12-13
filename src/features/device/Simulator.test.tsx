@@ -80,6 +80,35 @@ function failingAfterFirst(preset: Preset): FinanceProvider {
 }
 
 /**
+ * Resolves the initial load with an old snapshot, then keeps every later
+ * request pending so a test can observe the age-stale state.
+ */
+function staleFirstProvider(
+  preset: Preset,
+  ageMs: number,
+): { provider: FinanceProvider; resolveRefresh: (snapshot: FinanceSnapshot) => void } {
+  let first = true;
+  const pending: Deferred<FinanceSnapshot>[] = [];
+
+  const provider: FinanceProvider = {
+    getSnapshot: (now: Date) => {
+      if (first) {
+        first = false;
+        return Promise.resolve(createDemoSnapshot(new Date(now.getTime() - ageMs), preset));
+      }
+      const next = deferred<FinanceSnapshot>();
+      pending.push(next);
+      return next.promise;
+    },
+  };
+
+  return {
+    provider,
+    resolveRefresh: (snapshot) => pending.shift()?.resolve(snapshot),
+  };
+}
+
+/**
  * Waits for the async hook's real snapshot (not the deterministic placeholder)
  * and for the device to leave boot.
  */
@@ -87,7 +116,7 @@ async function settle(preset: Preset): Promise<void> {
   await waitFor(
     () => {
       expect(screen.getByTestId("device").getAttribute("data-phase")).not.toBe("booting");
-      expect(screen.getByText(/Last updated:/).textContent ?? "").not.toContain("not yet");
+      expect(screen.getByText(/Updated:/).textContent ?? "").not.toContain("not yet");
       expect(screen.getByTestId("screen")).toHaveAttribute("data-screen", "overview");
       expect(screen.getByTestId("screen")).toHaveAttribute(
         "data-balance-cents",
@@ -465,12 +494,45 @@ describe("Simulator", () => {
     expectTextContaining(savings, formatZarDevice(150_000_000));
   });
 
+  it("shows DATA STALE for an old ready snapshot and recovers to fresh on reconnect", async () => {
+    const { provider, resolveRefresh } = staleFirstProvider("healthy", 10 * 60_000);
+    await renderSimulator("healthy", { provider });
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-freshness", "stale");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("DATA STALE");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("LAST UPDATED");
+    expect(screen.getByTestId("stale-banner")).toHaveAttribute("data-reason", "age");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-stale", "true");
+    // Last-known data stays visible and identifiable, never presented as live.
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
+    expect(screen.getByTestId("last-updated")).toHaveTextContent("· Stale");
+    expect(screen.getByTestId("reconnect")).toHaveTextContent("Reconnect");
+    expect(screen.getByTestId("reconnect")).toHaveTextContent("Data is older than the threshold");
+    expect(screen.getAllByText(/^Stale$/)).toHaveLength(1);
+
+    fireEvent.click(screen.getByTestId("reconnect"));
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "refreshing"),
+    );
+
+    resolveRefresh(createDemoSnapshot(new Date(), "healthy"));
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready"),
+    );
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-freshness", "fresh");
+    expect(screen.queryByTestId("stale-banner")).toBeNull();
+    expect(screen.queryByTestId("reconnect")).toBeNull();
+    expect(screen.getByTestId("simulate-offline")).toBeInTheDocument();
+    expect(screen.getByTestId("last-updated")).toHaveTextContent("· Fresh");
+  });
+
   it("marks last-known data stale offline and restores current data on reconnect", async () => {
     const { provider, resolveRefresh } = controllableProvider("healthy");
     await renderSimulator("healthy", { provider });
 
     expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
-    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Last updated: \d/);
+    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Updated: \d/);
 
     // 6. Banking/API unavailable: last-known data stays visible but is marked stale.
     fireEvent.click(screen.getByTestId("simulate-offline"));
@@ -480,7 +542,7 @@ describe("Simulator", () => {
     expect(screen.getByTestId("stale-banner")).toHaveTextContent("LAST UPDATED");
     expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
     expect(screen.getByTestId("screen")).toHaveAttribute("data-stale", "true");
-    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Last updated: \d/);
+    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Updated: \d/);
     expect(screen.getByText("Offline")).toBeInTheDocument();
     expect(screen.getByTestId("reconnect")).toHaveTextContent("Reconnect");
     expect(screen.getByTestId("reconnect")).toHaveTextContent(

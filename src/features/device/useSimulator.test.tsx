@@ -4,8 +4,18 @@ import { useSimulator } from "./useSimulator";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
 import { createDemoSnapshot } from "../../server/infrastructure/demoData";
 
-function Harness({ provider, bootMs }: { provider: FinanceProvider; bootMs?: number }) {
-  const { state } = useSimulator({ provider, bootMs });
+function Harness({
+  provider,
+  bootMs,
+  staleAfterMs,
+  tickMs,
+}: {
+  provider: FinanceProvider;
+  bootMs?: number;
+  staleAfterMs?: number;
+  tickMs?: number;
+}) {
+  const { state, freshness } = useSimulator({ provider, bootMs, staleAfterMs, tickMs });
   const cheque = state.finance.accounts.find((account) => account.kind === "cheque");
 
   return (
@@ -15,6 +25,7 @@ function Harness({ provider, bootMs }: { provider: FinanceProvider; bootMs?: num
       <span data-testid="balance">{cheque?.balanceCents ?? -1}</span>
       <span data-testid="lastUpdated">{state.device.lastUpdatedAt ?? ""}</span>
       <span data-testid="error">{state.device.refreshError ?? ""}</span>
+      <span data-testid="freshness">{freshness}</span>
     </div>
   );
 }
@@ -50,5 +61,45 @@ describe("useSimulator", () => {
 
     await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("Unavailable"));
     expect(screen.getByTestId("phase")).toHaveTextContent("disconnected");
+  });
+
+  it("marks a current snapshot as fresh", async () => {
+    const getSnapshot = vi.fn(async (now: Date) => createDemoSnapshot(now, "healthy"));
+    render(<Harness provider={{ getSnapshot }} bootMs={0} />);
+
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("ready"));
+    expect(screen.getByTestId("freshness")).toHaveTextContent("fresh");
+  });
+
+  it("marks a snapshot older than the threshold as stale while ready", async () => {
+    const getSnapshot = vi.fn(async (now: Date) =>
+      createDemoSnapshot(new Date(now.getTime() - 10 * 60_000), "healthy"),
+    );
+    render(<Harness provider={{ getSnapshot }} bootMs={0} staleAfterMs={60_000} />);
+
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("ready"));
+    expect(screen.getByTestId("freshness")).toHaveTextContent("stale");
+  });
+
+  it("transitions from fresh to stale on the tick once the age passes", async () => {
+    const getSnapshot = vi.fn(async (now: Date) => createDemoSnapshot(now, "healthy"));
+    render(<Harness provider={{ getSnapshot }} bootMs={0} staleAfterMs={1500} tickMs={500} />);
+
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("ready"));
+    expect(screen.getByTestId("freshness")).toHaveTextContent("fresh");
+
+    await waitFor(() => expect(screen.getByTestId("freshness")).toHaveTextContent("stale"), {
+      timeout: 3000,
+    });
+  });
+
+  it("shows stale when the initial load fails", async () => {
+    const getSnapshot = vi.fn(async () => {
+      throw new Error("Unavailable");
+    });
+    render(<Harness provider={{ getSnapshot }} bootMs={0} />);
+
+    await waitFor(() => expect(screen.getByTestId("phase")).toHaveTextContent("disconnected"));
+    expect(screen.getByTestId("freshness")).toHaveTextContent("stale");
   });
 });

@@ -15,6 +15,10 @@ export interface SimulatorProps {
   provider?: FinanceProvider;
   bootMs?: number;
   holdMs?: number;
+  /** How old a snapshot may be before the UI calls it stale. Defaults to five minutes. */
+  staleAfterMs?: number;
+  /** How often the clock advances; defaults to 30 seconds. */
+  tickMs?: number;
   /** Partial thresholds resolved over the defaults. Pass a stable object. */
   thresholds?: Partial<Thresholds>;
 }
@@ -24,12 +28,16 @@ export function Simulator({
   provider,
   bootMs,
   holdMs,
+  staleAfterMs,
+  tickMs,
   thresholds,
 }: SimulatorProps) {
-  const { state, preset, setPreset, refresh, send } = useSimulator({
+  const { state, preset, setPreset, refresh, send, freshness } = useSimulator({
     initialPreset,
     provider,
     bootMs,
+    staleAfterMs,
+    tickMs,
     thresholds,
   });
 
@@ -48,7 +56,13 @@ export function Simulator({
     <section className="mx-auto w-full max-w-6xl">
       <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex justify-center">
-          <Device state={state} onEvent={handleEvent} holdMs={holdMs} />
+          <Device
+            state={state}
+            onEvent={handleEvent}
+            holdMs={holdMs}
+            freshness={freshness}
+            staleAfterMs={staleAfterMs}
+          />
         </div>
         <aside className="flex flex-col gap-4">
           <ScenarioPanel
@@ -59,6 +73,7 @@ export function Simulator({
             phase={state.device.phase}
             lastUpdatedAt={state.device.lastUpdatedAt}
             refreshError={state.device.refreshError}
+            freshness={freshness}
           />
           <KeyboardHelp />
         </aside>
