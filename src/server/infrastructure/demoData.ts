@@ -30,7 +30,7 @@ type NotificationTemplate = Omit<Notification, "id" | "createdAt" | "acknowledge
 
 const NOTIFICATION_TEMPLATES: Record<DemoPresetId, NotificationTemplate[]> = {
   healthy: [
-    { severity: "info", title: "Spending on track", message: "This month is at 63% of budget." },
+    { severity: "info", title: "Spending on track", message: "This month is at 66% of budget." },
     { severity: "info", title: "Car payment due soon", message: "R 1,650.00 due in 2 days." },
     {
       severity: "info",
