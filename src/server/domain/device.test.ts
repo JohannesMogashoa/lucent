@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createInitialState, phaseFor, reducer, type SimulatorState } from "./device";
 import { createDemoSnapshot } from "../infrastructure/demoData";
-import type { FinanceSnapshot } from "./finance";
 
 const now = new Date(2026, 11, 13, 21, 0, 0);
 
@@ -133,5 +132,42 @@ describe("device reducer", () => {
       reducer(notifications, { type: "ALERT_SELECTED", notificationId: "x" }).device
         .selectedNotificationId,
     ).toBe("x");
+  });
+
+  it("clears a selected notification that no longer exists after refresh", () => {
+    let state = booted("warning");
+    for (let index = 0; index < 4; index += 1) {
+      state = reducer(state, { type: "SCREEN_NEXT" });
+    }
+    const selected = state.finance.notifications.find(
+      (notification) => notification.severity === "warning",
+    )!;
+    state = reducer(state, { type: "ALERT_SELECTED", notificationId: selected.id });
+    expect(state.device.selectedNotificationId).toBe(selected.id);
+
+    const refreshed = reducer(state, {
+      type: "REFRESH_SUCCEEDED",
+      snapshot: createDemoSnapshot(now, "healthy"),
+    });
+    expect(refreshed.device.selectedNotificationId).toBeNull();
+  });
+
+  it("is a no-op when acknowledging an already-acknowledged notification", () => {
+    const state = booted("healthy");
+    const info = state.finance.notifications[0]!;
+    const once = reducer(state, { type: "ALERT_ACKNOWLEDGED", notificationId: info.id });
+    expect(reducer(once, { type: "ALERT_ACKNOWLEDGED", notificationId: info.id })).toEqual(once);
+  });
+
+  it("resets to overview and clears refresh errors when the scenario changes during refresh", () => {
+    const refreshing = reducer(booted("healthy"), { type: "REFRESH_REQUESTED" });
+    const changed = reducer(refreshing, {
+      type: "SCENARIO_CHANGED",
+      snapshot: createDemoSnapshot(now, "critical"),
+    });
+    expect(changed.device.screen).toBe("overview");
+    expect(changed.device.phase).toBe("alerting");
+    expect(changed.device.refreshError).toBeNull();
+    expect(changed.health).toBe("critical");
   });
 });
