@@ -177,3 +177,94 @@
   font-size: clamp(8px, 1.5cqw, 12px);
   letter-spacing: 0.22em;
 }
+
+.screenInner {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  gap: 1.2cqw;
+  font-size: clamp(8px, 1.9cqw, 13px);
+  line-height: 1.25;
+}
+
+.eyebrow {
+  color: #9a988f;
+  font-size: clamp(7px, 1.7cqw, 11px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.value {
+  font-size: clamp(14px, 3.4cqw, 24px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.health {
+  font-size: clamp(9px, 2.1cqw, 15px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.meta {
+  color: #9a988f;
+  font-size: clamp(7px, 1.45cqw, 10px);
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1cqw;
+}
+
+.rowFirst {
+  font-weight: 600;
+}
+
+.bar {
+  height: 1.4cqw;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #1b1c1e;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: #d9e8b8;
+}
+
+.notification {
+  padding: 1cqw;
+  border-radius: 1cqw;
+}
+
+.notificationSelected {
+  box-shadow: inset 2px 0 0 #d9e8b8;
+}
+
+.dot {
+  width: 1.6cqw;
+  height: 1.6cqw;
+  border-radius: 50%;
+  background: #9a988f;
+}
+
+.dotInfo {
+  background: #9a988f;
+}
+
+.dotWarning {
+  background: #fbbf24;
+}
+
+.dotCritical {
+  background: #f87171;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knob {
+    transition: none;
+  }
+}
