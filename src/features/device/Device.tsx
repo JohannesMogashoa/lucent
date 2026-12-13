@@ -83,6 +83,35 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
     };
   }, []);
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        onEvent({ type: "SCREEN_NEXT" });
+      } else if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        onEvent({ type: "SCREEN_PREV" });
+      } else if (event.key.toLowerCase() === "r") {
+        onEvent({ type: "REFRESH_REQUESTED" });
+      } else if (event.key.toLowerCase() === "a") {
+        const active = findActiveAlert(state.finance);
+        if (active) onEvent({ type: "ALERT_ACKNOWLEDGED", notificationId: active.id });
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onEvent, state.finance]);
+
   function handleDialPointerDown(event: PointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
