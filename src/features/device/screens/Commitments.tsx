@@ -1,10 +1,36 @@
-import type { SimulatorEvent, SimulatorState } from "../../../server/domain/device";
+import type { SimulatorState } from "../../../server/domain/device";
+import { formatDeviceTime, formatShortDate, formatZarDevice } from "../../../lib/format";
+import styles from "../device.module.css";
 
-export function Commitments({
-  state,
-}: {
-  state: SimulatorState;
-  onEvent: (event: SimulatorEvent) => void;
-}) {
-  return <div data-testid="screen-stub">{state.device.screen}</div>;
+function daysUntil(dueDate: string): number {
+  const due = new Date(`${dueDate}T00:00:00`).getTime();
+  return Math.max(0, Math.round((due - new Date().getTime()) / 86_400_000));
+}
+
+export function Commitments({ state }: { state: SimulatorState }) {
+  const commitments = [...state.finance.commitments]
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 4);
+
+  return (
+    <div className={styles.screenInner} data-testid="screen-commitments">
+      <span className={styles.eyebrow}>Upcoming</span>
+      {commitments.map((commitment, index) => (
+        <div
+          className={`${styles.row}${index === 0 ? ` ${styles.rowFirst}` : ""}`}
+          data-first={index === 0 ? "true" : undefined}
+          key={commitment.id}
+        >
+          <span>
+            {formatShortDate(commitment.dueDate)} · {commitment.label} · IN{" "}
+            {daysUntil(commitment.dueDate)} D
+          </span>
+          <span>{formatZarDevice(commitment.amountCents)}</span>
+        </div>
+      ))}
+      <span className={styles.meta}>
+        DEMO · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
+      </span>
+    </div>
+  );
 }
