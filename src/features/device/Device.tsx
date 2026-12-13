@@ -211,6 +211,7 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
         className={styles.screen}
         data-testid="screen"
         data-screen={state.device.screen}
+        data-stale={isStale(state.device.phase) ? "true" : undefined}
         data-balance-cents={state.device.screen === "overview" ? chequeBalance : undefined}
         aria-live="polite"
       >

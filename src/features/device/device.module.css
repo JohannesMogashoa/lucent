@@ -178,18 +178,31 @@
 }
 
 .staleBanner {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 2;
+  position: relative;
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 1cqw;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 0.4cqw;
-  padding: 1.6cqw 3cqw;
+  padding: 0.8cqw 2.8cqw;
   background: rgba(11, 12, 14, 0.97);
   border-bottom: 1px solid rgba(251, 191, 36, 0.4);
   color: #fbbf24;
+}
+
+.screen[data-stale="true"] {
+  display: flex;
+  flex-direction: column;
+  padding: 1cqw 2.8cqw;
+}
+
+.screen[data-stale="true"] .screenInner {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .staleBanner[data-phase="reconnecting"] {
@@ -198,9 +211,18 @@
 }
 
 .staleTitle {
+  flex: 0 0 auto;
   font-size: clamp(8px, 1.9cqw, 13px);
   font-weight: 600;
   letter-spacing: 0.1em;
+}
+
+.staleBanner .meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .screenInner {
