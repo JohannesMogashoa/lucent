@@ -302,6 +302,7 @@ describe("Simulator", () => {
     fireEvent.pointerDown(mainButton, { clientX: 100, clientY: 100 });
     fireEvent.pointerUp(mainButton, { clientX: 100, clientY: 100 });
     expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "reconnecting");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("RECONNECTING");
 
     resolveRefresh(createDemoSnapshot(new Date(), "healthy"));
     await waitFor(() =>
