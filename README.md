@@ -48,14 +48,14 @@ pnpm start
 
 ## Scripts
 
-| Script | Command | Purpose |
-| --- | --- | --- |
-| `dev` | `next dev` | development server |
-| `build` | `next build` | production build |
-| `start` | `next start` | serve the production build |
-| `lint` | `eslint .` | lint |
-| `typecheck` | `tsc --noEmit` | TypeScript checks |
-| `test` | `vitest run` | run unit/component tests once |
-| `test:watch` | `vitest` | re-run tests on change |
-| `format` | `prettier --write .` | format |
-| `format:check` | `prettier --check .` | verify formatting |
+| Script         | Command              | Purpose                       |
+| -------------- | -------------------- | ----------------------------- |
+| `dev`          | `next dev`           | development server            |
+| `build`        | `next build`         | production build              |
+| `start`        | `next start`         | serve the production build    |
+| `lint`         | `eslint .`           | lint                          |
+| `typecheck`    | `tsc --noEmit`       | TypeScript checks             |
+| `test`         | `vitest run`         | run unit/component tests once |
+| `test:watch`   | `vitest`             | re-run tests on change        |
+| `format`       | `prettier --write .` | format                        |
+| `format:check` | `prettier --check .` | verify formatting             |
