@@ -73,6 +73,71 @@ function daysFromNow(now: Date, days: number): string {
   ).padStart(2, "0")}`;
 }
 
+interface CategoryTotal {
+  category: string;
+  cents: number;
+}
+
+const PRESET_CATEGORIES: Record<DemoPresetId, CategoryTotal[]> = {
+  healthy: [
+    { category: "Groceries", cents: 298_040 },
+    { category: "Transport", cents: 124_000 },
+    { category: "Utilities", cents: 118_000 },
+    { category: "Dining", cents: 64_000 },
+    { category: "Subscriptions", cents: 24_000 },
+    { category: "Health", cents: 30_000 },
+  ],
+  warning: [
+    { category: "Groceries", cents: 438_000 },
+    { category: "Transport", cents: 198_000 },
+    { category: "Utilities", cents: 118_000 },
+    { category: "Dining", cents: 116_000 },
+  ],
+  critical: [
+    { category: "Groceries", cents: 298_040 },
+    { category: "Transport", cents: 124_000 },
+    { category: "Utilities", cents: 118_000 },
+    { category: "Dining", cents: 64_000 },
+    { category: "Subscriptions", cents: 24_000 },
+    { category: "Health", cents: 30_000 },
+  ],
+};
+
+function dayInCurrentMonth(now: Date, day: number): string {
+  const safeDay = Math.min(Math.max(day, 1), now.getDate());
+  const date = new Date(now.getFullYear(), now.getMonth(), safeDay);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
+}
+
+function splitCents(total: number, parts: number): number[] {
+  const safeParts = Math.max(1, Math.min(parts, total));
+  const base = Math.floor(total / safeParts);
+  const remainder = total % safeParts;
+  return Array.from({ length: safeParts }, (_, index) => base + (index < remainder ? 1 : 0));
+}
+
+function transactionsForCategory(
+  preset: DemoPresetId,
+  category: string,
+  total: number,
+  now: Date,
+  startIndex: number,
+): Transaction[] {
+  const chunks = splitCents(total, Math.min(3, now.getDate()));
+  return chunks
+    .map((amount, index) => ({
+      id: `tx-${preset}-${category.replace(/\s+/g, "-")}-${startIndex + index}`,
+      accountId: "cheque",
+      date: dayInCurrentMonth(now, index + 1),
+      amountCents: -amount,
+      category,
+      description: `${category} purchase`,
+    }))
+    .filter((transaction) => transaction.amountCents !== 0);
+}
+
 export function createDemoSnapshot(now: Date, preset: DemoPresetId): FinanceSnapshot {
   const accounts: Account[] = [
     { id: "cheque", name: "Everyday", kind: "cheque", balanceCents: CHEQUE_BALANCE_CENTS[preset] },
@@ -103,7 +168,35 @@ export function createDemoSnapshot(now: Date, preset: DemoPresetId): FinanceSnap
     ).toISOString(),
     acknowledged: false,
   }));
-  const transactions: Transaction[] = [];
+  const transactions: Transaction[] = [
+    ...PRESET_CATEGORIES[preset].flatMap((entry, categoryIndex) =>
+      transactionsForCategory(preset, entry.category, entry.cents, now, categoryIndex),
+    ),
+    {
+      id: `tx-${preset}-rent`,
+      accountId: "cheque",
+      date: dayInCurrentMonth(now, Math.min(5, now.getDate())),
+      amountCents: -1_250_000,
+      category: "Rent",
+      description: "Rent payment",
+    },
+    {
+      id: `tx-${preset}-savings-transfer`,
+      accountId: "savings",
+      date: dayInCurrentMonth(now, Math.min(10, now.getDate())),
+      amountCents: -300_000,
+      category: "Savings transfer",
+      description: "Transfer to savings",
+    },
+    {
+      id: `tx-${preset}-salary`,
+      accountId: "cheque",
+      date: dayInCurrentMonth(now, 1),
+      amountCents: 4_500_000,
+      category: "Salary",
+      description: "Monthly salary",
+    },
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
   return {
     asOf: now.toISOString(),
