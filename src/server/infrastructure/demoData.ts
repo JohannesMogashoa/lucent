@@ -1,22 +1,32 @@
-import type {
-  Account,
-  Commitment,
-  FinanceSnapshot,
-  Notification,
-  SavingsGoal,
-  Transaction,
-} from "../domain/finance";
+import type { Commitment, FinanceSnapshot, Notification, Transaction } from "../domain/finance";
 
-export type DemoPresetId = "healthy" | "warning" | "critical";
+export type DemoPresetId =
+  "healthy" | "warning" | "critical" | "upcoming-debit" | "savings-milestone";
 
 const BUDGET_CENTS = 1_000_000; // R 10,000.00
-const SAVINGS_BALANCE_CENTS = 9_640_000; // R 96,400.00
-const SAVINGS_GOAL_TARGET_CENTS = 15_000_000; // R 150,000.00
+
+const SAVINGS_GOAL_TARGET_CENTS: Record<DemoPresetId, number> = {
+  healthy: 15_000_000,
+  warning: 15_000_000,
+  critical: 15_000_000,
+  "upcoming-debit": 15_000_000,
+  "savings-milestone": 150_000_000,
+};
 
 const CHEQUE_BALANCE_CENTS: Record<DemoPresetId, number> = {
   healthy: 1_845_000,
   warning: 1_845_000,
   critical: 125_000,
+  "upcoming-debit": 1_845_000,
+  "savings-milestone": 1_845_000,
+};
+
+const SAVINGS_CURRENT_CENTS: Record<DemoPresetId, number> = {
+  healthy: 9_640_000,
+  warning: 9_640_000,
+  critical: 9_640_000,
+  "upcoming-debit": 9_640_000,
+  "savings-milestone": 112_500_000,
 };
 
 const COMMITMENT_TEMPLATES = [
@@ -64,6 +74,28 @@ const NOTIFICATION_TEMPLATES: Record<DemoPresetId, NotificationTemplate[]> = {
       message: "R 96,400.00 of R 150,000.00 saved.",
     },
   ],
+  "upcoming-debit": [
+    {
+      severity: "warning",
+      title: "School fees due tomorrow",
+      message: "R 8,500.00 due in 1 day.",
+    },
+    { severity: "info", title: "Car payment due soon", message: "R 1,650.00 due in 2 days." },
+    {
+      severity: "info",
+      title: "Emergency fund progress",
+      message: "R 96,400.00 of R 150,000.00 saved.",
+    },
+  ],
+  "savings-milestone": [
+    {
+      severity: "info",
+      title: "Savings milestone: 75%",
+      message: "R 1,125,000.00 of R 1,500,000.00 saved.",
+    },
+    { severity: "info", title: "Car payment due soon", message: "R 1,650.00 due in 2 days." },
+    { severity: "info", title: "Spending on track", message: "This month is at 66% of budget." },
+  ],
 };
 
 function daysFromNow(now: Date, days: number): string {
@@ -101,6 +133,22 @@ const PRESET_CATEGORIES: Record<DemoPresetId, CategoryTotal[]> = {
     { category: "Subscriptions", cents: 24_000 },
     { category: "Health", cents: 30_000 },
   ],
+  "upcoming-debit": [
+    { category: "Groceries", cents: 298_040 },
+    { category: "Transport", cents: 124_000 },
+    { category: "Utilities", cents: 118_000 },
+    { category: "Dining", cents: 64_000 },
+    { category: "Subscriptions", cents: 24_000 },
+    { category: "Health", cents: 30_000 },
+  ],
+  "savings-milestone": [
+    { category: "Groceries", cents: 298_040 },
+    { category: "Transport", cents: 124_000 },
+    { category: "Utilities", cents: 118_000 },
+    { category: "Dining", cents: 64_000 },
+    { category: "Subscriptions", cents: 24_000 },
+    { category: "Health", cents: 30_000 },
+  ],
 };
 
 function dayInCurrentMonth(now: Date, day: number): string {
@@ -109,6 +157,23 @@ function dayInCurrentMonth(now: Date, day: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
     date.getDate(),
   ).padStart(2, "0")}`;
+}
+
+export interface DemoSnapshotOptions {
+  seed?: number;
+}
+
+const DEFAULT_DEMO_SEED = 20_261_213;
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
 }
 
 function splitCents(total: number, parts: number): number[] {
@@ -124,13 +189,18 @@ function transactionsForCategory(
   total: number,
   now: Date,
   startIndex: number,
+  random: () => number,
 ): Transaction[] {
-  const chunks = splitCents(total, Math.min(3, now.getDate()));
+  const parts = 1 + Math.floor(random() * 3);
+  const safeParts = Math.max(1, Math.min(parts, Math.max(1, Math.floor(total / 100))));
+  const chunks = splitCents(total, safeParts);
+  const startDay = 1 + Math.floor(random() * Math.max(1, now.getDate() - chunks.length));
+
   return chunks
     .map((amount, index) => ({
       id: `tx-${preset}-${category.replace(/\s+/g, "-")}-${startIndex + index}`,
       accountId: "cheque",
-      date: dayInCurrentMonth(now, index + 1),
+      date: dayInCurrentMonth(now, startDay + index),
       amountCents: -amount,
       category,
       description: `${category} purchase`,
@@ -138,23 +208,31 @@ function transactionsForCategory(
     .filter((transaction) => transaction.amountCents !== 0);
 }
 
-export function createDemoSnapshot(now: Date, preset: DemoPresetId): FinanceSnapshot {
-  const accounts: Account[] = [
-    { id: "cheque", name: "Everyday", kind: "cheque", balanceCents: CHEQUE_BALANCE_CENTS[preset] },
-    { id: "savings", name: "Emergency fund", kind: "savings", balanceCents: SAVINGS_BALANCE_CENTS },
+export function createDemoSnapshot(
+  now: Date,
+  preset: DemoPresetId,
+  options: DemoSnapshotOptions = {},
+): FinanceSnapshot {
+  const random = mulberry32(options.seed ?? DEFAULT_DEMO_SEED);
+  const commitments: Commitment[] = [
+    ...COMMITMENT_TEMPLATES.map((template, index) => ({
+      id: `commitment-${index + 1}`,
+      label: template.label,
+      amountCents: template.cents,
+      dueDate: daysFromNow(now, template.days),
+    })),
+    ...(preset === "upcoming-debit"
+      ? [
+          {
+            id: "commitment-upcoming",
+            label: "School fees",
+            amountCents: 850_000,
+            dueDate: daysFromNow(now, 1),
+          },
+        ]
+      : []),
   ];
-  const savingsGoal: SavingsGoal = {
-    id: "emergency",
-    name: "Emergency fund",
-    targetCents: SAVINGS_GOAL_TARGET_CENTS,
-    currentCents: SAVINGS_BALANCE_CENTS,
-  };
-  const commitments: Commitment[] = COMMITMENT_TEMPLATES.map((template, index) => ({
-    id: `commitment-${index + 1}`,
-    label: template.label,
-    amountCents: template.cents,
-    dueDate: daysFromNow(now, template.days),
-  }));
+  const savingsCurrentCents = SAVINGS_CURRENT_CENTS[preset];
   const notifications: Notification[] = NOTIFICATION_TEMPLATES[preset].map((template, index) => ({
     ...template,
     id: `notification-${preset}-${index + 1}`,
@@ -170,7 +248,7 @@ export function createDemoSnapshot(now: Date, preset: DemoPresetId): FinanceSnap
   }));
   const transactions: Transaction[] = [
     ...PRESET_CATEGORIES[preset].flatMap((entry, categoryIndex) =>
-      transactionsForCategory(preset, entry.category, entry.cents, now, categoryIndex),
+      transactionsForCategory(preset, entry.category, entry.cents, now, categoryIndex, random),
     ),
     {
       id: `tx-${preset}-rent`,
@@ -200,10 +278,23 @@ export function createDemoSnapshot(now: Date, preset: DemoPresetId): FinanceSnap
 
   return {
     asOf: now.toISOString(),
-    accounts,
+    accounts: [
+      {
+        id: "cheque",
+        name: "Everyday",
+        kind: "cheque",
+        balanceCents: CHEQUE_BALANCE_CENTS[preset],
+      },
+      { id: "savings", name: "Emergency fund", kind: "savings", balanceCents: savingsCurrentCents },
+    ],
     transactions,
     commitments,
-    savingsGoal,
+    savingsGoal: {
+      id: "emergency",
+      name: "Emergency fund",
+      targetCents: SAVINGS_GOAL_TARGET_CENTS[preset],
+      currentCents: savingsCurrentCents,
+    },
     budgetCents: BUDGET_CENTS,
     notifications,
   };
