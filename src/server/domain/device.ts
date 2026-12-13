@@ -42,7 +42,6 @@ export type SimulatorEvent =
   | { type: "ALERT_SELECTED"; notificationId: string }
   | { type: "REFRESH_REQUESTED" }
   | { type: "REFRESH_SUCCEEDED"; snapshot: FinanceSnapshot }
-  | { type: "REFRESH_FAILED"; message: string }
   | { type: "CONNECTION_LOST"; message: string }
   | { type: "ALERT_ACKNOWLEDGED"; notificationId: string }
   | { type: "SCENARIO_CHANGED"; snapshot: FinanceSnapshot };
