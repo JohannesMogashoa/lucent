@@ -4,6 +4,7 @@ import { Simulator } from "./Simulator";
 import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructure/demoData";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
 import type { FinanceSnapshot } from "../../server/domain/finance";
+import type { Thresholds } from "../../server/domain/health";
 
 type Preset = DemoPresetId;
 
@@ -11,6 +12,8 @@ const CHEQUE_CENTS: Record<Preset, number> = {
   healthy: 1_845_000,
   warning: 1_845_000,
   critical: 125_000,
+  "upcoming-debit": 1_845_000,
+  "savings-milestone": 1_845_000,
 };
 
 interface Deferred<T> {
@@ -96,17 +99,23 @@ async function settle(preset: Preset): Promise<void> {
 
 async function renderSimulator(
   preset: Preset,
-  options: { provider?: FinanceProvider; holdMs?: number } = {},
+  options: {
+    provider?: FinanceProvider;
+    holdMs?: number;
+    thresholds?: Partial<Thresholds>;
+  } = {},
 ) {
-  render(
+  const result = render(
     <Simulator
       initialPreset={preset}
       provider={options.provider ?? immediateProvider(preset)}
       bootMs={0}
       holdMs={options.holdMs ?? 20}
+      thresholds={options.thresholds}
     />,
   );
   await settle(preset);
+  return result;
 }
 
 /** Drags the dial by 200px in the given direction (threshold is 28px). */
@@ -189,6 +198,17 @@ describe("Simulator", () => {
     );
   });
 
+  const HALF_WARNING_THRESHOLDS: Partial<Thresholds> = { warningBudgetRatio: 0.5 };
+
+  it("applies configured thresholds to health", async () => {
+    await renderSimulator("healthy", { thresholds: HALF_WARNING_THRESHOLDS });
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "warning");
+    // The healthy preset has only info notifications, so warning health
+    // resolves to `acknowledged` under the existing phase resolution.
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "acknowledged");
+  });
+
   it("acknowledges the active warning on a long press", async () => {
     await renderSimulator("warning", { holdMs: 20 });
 
@@ -224,6 +244,26 @@ describe("Simulator", () => {
     expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting");
 
     fireEvent.click(screen.getByTestId("scenario-healthy"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready");
+  });
+
+  it("renders the upcoming-debit and savings-milestone presets", async () => {
+    const upcoming = await renderSimulator("upcoming-debit");
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-screen", "overview");
+
+    for (let index = 0; index < 4; index += 1) {
+      pressKey("ArrowRight");
+    }
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-screen", "notifications");
+    expect(screen.getByTestId("notification-notification-upcoming-debit-1")).toBeInTheDocument();
+
+    upcoming.unmount();
+
+    await renderSimulator("savings-milestone");
     expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
     expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready");
   });

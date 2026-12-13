@@ -5,6 +5,8 @@ import { useActorRef, useSelector } from "@xstate/react";
 import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructure/demoData";
 import { createDemoProvider } from "../../server/infrastructure/demoProvider";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
+import { DEFAULT_THRESHOLDS, resolveThresholds } from "../../server/domain/health";
+import type { Thresholds } from "../../server/domain/health";
 import {
   createInitialState,
   toSimulatorState,
@@ -22,6 +24,11 @@ export interface UseSimulatorOptions {
   initialPreset?: DemoPresetId;
   provider?: FinanceProvider;
   bootMs?: number;
+  /**
+   * Partial thresholds resolved over the defaults. Pass a stable object: an
+   * inline literal recreates the machine on every render.
+   */
+  thresholds?: Partial<Thresholds>;
 }
 
 function errorMessage(error: unknown): string {
@@ -29,13 +36,22 @@ function errorMessage(error: unknown): string {
 }
 
 export function useSimulator(options: UseSimulatorOptions = {}) {
-  const { initialPreset = "healthy", provider, bootMs = DEFAULT_BOOT_MS } = options;
+  const { initialPreset = "healthy", provider, bootMs = DEFAULT_BOOT_MS, thresholds } = options;
+
+  // Stable default keeps the machine (and actor) from being rebuilt on unrelated renders.
+  const resolvedThresholds = useMemo(
+    () => (thresholds ? resolveThresholds(thresholds) : DEFAULT_THRESHOLDS),
+    [thresholds],
+  );
+
   const [preset, setPresetState] = useState<DemoPresetId>(initialPreset);
 
   const machine = useMemo(
     () =>
-      createDeviceMachine(createInitialState(createDemoSnapshot(PLACEHOLDER_NOW, initialPreset))),
-    [initialPreset],
+      createDeviceMachine(
+        createInitialState(createDemoSnapshot(PLACEHOLDER_NOW, initialPreset), resolvedThresholds),
+      ),
+    [initialPreset, resolvedThresholds],
   );
   const actor = useActorRef(machine);
   const state = useSelector(actor, (snapshot) =>

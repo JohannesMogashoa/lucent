@@ -5,6 +5,7 @@ import { KeyboardHelp } from "../../components/KeyboardHelp";
 import { ScenarioPanel } from "../../components/ScenarioPanel";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
 import type { DemoPresetId } from "../../server/infrastructure/demoData";
+import type { Thresholds } from "../../server/domain/health";
 import type { SimulatorEvent } from "../../server/domain/device";
 import { Device } from "./Device";
 import { useSimulator } from "./useSimulator";
@@ -14,13 +15,22 @@ export interface SimulatorProps {
   provider?: FinanceProvider;
   bootMs?: number;
   holdMs?: number;
+  /** Partial thresholds resolved over the defaults. Pass a stable object. */
+  thresholds?: Partial<Thresholds>;
 }
 
-export function Simulator({ initialPreset = "healthy", provider, bootMs, holdMs }: SimulatorProps) {
+export function Simulator({
+  initialPreset = "healthy",
+  provider,
+  bootMs,
+  holdMs,
+  thresholds,
+}: SimulatorProps) {
   const { state, preset, setPreset, refresh, send } = useSimulator({
     initialPreset,
     provider,
     bootMs,
+    thresholds,
   });
 
   const handleEvent = useCallback(

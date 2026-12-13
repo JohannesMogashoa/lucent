@@ -1,4 +1,4 @@
-import { evaluateHealth } from "./health";
+import { DEFAULT_THRESHOLDS, evaluateHealth, type Thresholds } from "./health";
 import type { FinanceSnapshot, HealthState, Notification } from "./finance";
 
 export type ScreenId = "overview" | "spending" | "commitments" | "savings" | "notifications";
@@ -32,6 +32,7 @@ export interface SimulatorState {
   device: DeviceSlice;
   finance: FinanceSnapshot;
   health: HealthState;
+  thresholds: Thresholds;
 }
 
 export type SimulatorEvent =
@@ -62,7 +63,10 @@ export function findActiveAlert(finance: FinanceSnapshot): Notification | undefi
     )[0];
 }
 
-export function createInitialState(finance: FinanceSnapshot): SimulatorState {
+export function createInitialState(
+  finance: FinanceSnapshot,
+  thresholds: Thresholds = DEFAULT_THRESHOLDS,
+): SimulatorState {
   return {
     device: {
       phase: "booting",
@@ -72,7 +76,8 @@ export function createInitialState(finance: FinanceSnapshot): SimulatorState {
       refreshError: null,
     },
     finance,
-    health: evaluateHealth(finance),
+    health: evaluateHealth(finance, thresholds),
+    thresholds,
   };
 }
 
@@ -81,6 +86,7 @@ export interface DeviceContext {
   device: Omit<DeviceSlice, "phase">;
   finance: FinanceSnapshot;
   health: HealthState;
+  thresholds: Thresholds;
 }
 
 export function toDeviceContext(state: SimulatorState): DeviceContext {
@@ -93,6 +99,7 @@ export function toDeviceContext(state: SimulatorState): DeviceContext {
     },
     finance: state.finance,
     health: state.health,
+    thresholds: state.thresholds,
   };
 }
 
@@ -101,6 +108,7 @@ export function toSimulatorState(context: DeviceContext, phase: DevicePhase): Si
     device: { ...context.device, phase },
     finance: context.finance,
     health: context.health,
+    thresholds: context.thresholds,
   };
 }
 
@@ -116,7 +124,7 @@ export function withSnapshot(context: DeviceContext, snapshot: FinanceSnapshot):
   return {
     ...context,
     finance: snapshot,
-    health: evaluateHealth(snapshot),
+    health: evaluateHealth(snapshot, context.thresholds),
     device: {
       ...context.device,
       lastUpdatedAt: snapshot.asOf,
@@ -143,7 +151,7 @@ export function acknowledgeNotification(
   return {
     ...context,
     finance,
-    health: evaluateHealth(finance),
+    health: evaluateHealth(finance, context.thresholds),
     device: {
       ...context.device,
       selectedNotificationId:

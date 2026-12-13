@@ -8,14 +8,15 @@ import {
 } from "./device";
 import { createDeviceMachine } from "./deviceMachine";
 import { createDemoSnapshot } from "../infrastructure/demoData";
+import { DEFAULT_THRESHOLDS, resolveThresholds, type Thresholds } from "./health";
 import type { FinanceSnapshot } from "../domain/finance";
 
 const now = new Date(2026, 11, 13, 21, 0, 0);
-type Preset = "healthy" | "warning" | "critical";
+type Preset = "healthy" | "warning" | "critical" | "upcoming-debit" | "savings-milestone";
 
-function setup(preset: Preset = "healthy") {
+function setup(preset: Preset = "healthy", thresholds: Thresholds = DEFAULT_THRESHOLDS) {
   const actor = createActor(
-    createDeviceMachine(createInitialState(createDemoSnapshot(now, preset))),
+    createDeviceMachine(createInitialState(createDemoSnapshot(now, preset), thresholds)),
   ).start();
   const snapshot = (): SimulatorState => {
     const current = actor.getSnapshot();
@@ -24,8 +25,8 @@ function setup(preset: Preset = "healthy") {
   return { actor, snapshot };
 }
 
-function boot(preset: Preset = "healthy") {
-  const { actor, snapshot } = setup(preset);
+function boot(preset: Preset = "healthy", thresholds: Thresholds = DEFAULT_THRESHOLDS) {
+  const { actor, snapshot } = setup(preset, thresholds);
   actor.send({ type: "SNAPSHOT_READY", snapshot: createDemoSnapshot(now, preset) });
   actor.send({ type: "BOOTED" });
   return { actor, snapshot };
@@ -177,6 +178,39 @@ describe("device machine lifecycle", () => {
 
     actor.send({ type: "REFRESH_SUCCEEDED", snapshot: createDemoSnapshot(now, "healthy") });
     expect(snapshot().device.selectedNotificationId).toBeNull();
+  });
+
+  it("uses configured thresholds when applying refreshes", () => {
+    const { actor, snapshot } = boot("healthy", resolveThresholds({ warningBudgetRatio: 0.5 }));
+
+    // The healthy preset has only info notifications, so warning health
+    // resolves to `acknowledged` under the existing M2 phase resolution.
+    expect(snapshot().device.phase).toBe("acknowledged");
+    expect(snapshot().health).toBe("warning");
+
+    actor.send({ type: "REFRESH_SUCCEEDED", snapshot: createDemoSnapshot(now, "healthy") });
+    expect(snapshot().health).toBe("warning");
+    expect(snapshot().device.phase).toBe("acknowledged");
+  });
+
+  it("resolves the upcoming-debit preset to alerting with a reminder", () => {
+    const { snapshot } = boot("upcoming-debit");
+
+    expect(snapshot().device.phase).toBe("alerting");
+    expect(snapshot().health).toBe("healthy");
+    expect(
+      snapshot().finance.notifications.some(
+        (notification) =>
+          notification.severity === "warning" && notification.title.includes("School fees"),
+      ),
+    ).toBe(true);
+  });
+
+  it("resolves the savings-milestone preset to ready", () => {
+    const { snapshot } = boot("savings-milestone");
+
+    expect(snapshot().device.phase).toBe("ready");
+    expect(snapshot().health).toBe("healthy");
   });
 
   it("acknowledges the active alert and ignores duplicates", () => {
