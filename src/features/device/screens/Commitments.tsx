@@ -4,7 +4,9 @@ import styles from "../device.module.css";
 
 function daysUntil(dueDate: string): number {
   const due = new Date(`${dueDate}T00:00:00`).getTime();
-  return Math.max(0, Math.round((due - new Date().getTime()) / 86_400_000));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((due - today.getTime()) / 86_400_000));
 }
 
 export function Commitments({ state }: { state: SimulatorState }) {

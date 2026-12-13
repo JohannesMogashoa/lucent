@@ -7,12 +7,12 @@ export function Overview({ state }: { state: SimulatorState }) {
   const cheque = state.finance.accounts.find((account) => account.kind === "cheque");
   const summary = summariseMonth(state.finance.transactions, new Date(state.finance.asOf));
   const next = [...state.finance.commitments].sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
   const days = next
     ? Math.max(
         0,
-        Math.round(
-          (new Date(`${next.dueDate}T00:00:00`).getTime() - new Date().getTime()) / 86_400_000,
-        ),
+        Math.round((new Date(`${next.dueDate}T00:00:00`).getTime() - today.getTime()) / 86_400_000),
       )
     : 0;
 
