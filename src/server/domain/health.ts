@@ -10,6 +10,22 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   criticalBalanceCents: 250_000, // R 2,500.00
 };
 
+export function resolveThresholds(overrides: Partial<Thresholds> = {}): Thresholds {
+  const thresholds: Thresholds = { ...DEFAULT_THRESHOLDS, ...overrides };
+
+  if (
+    !Number.isFinite(thresholds.warningBudgetRatio) ||
+    thresholds.warningBudgetRatio < 0 ||
+    thresholds.warningBudgetRatio > 1 ||
+    !Number.isFinite(thresholds.criticalBalanceCents) ||
+    thresholds.criticalBalanceCents < 0
+  ) {
+    throw new RangeError("Invalid financial thresholds");
+  }
+
+  return thresholds;
+}
+
 export function evaluateHealth(
   snapshot: FinanceSnapshot,
   thresholds: Thresholds = DEFAULT_THRESHOLDS,

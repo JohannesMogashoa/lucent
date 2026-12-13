@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateHealth } from "./health";
+import { DEFAULT_THRESHOLDS, evaluateHealth, resolveThresholds } from "./health";
 import type { FinanceSnapshot, Transaction } from "./finance";
 
 function tx(id: string, date: string, amountCents: number): Transaction {
@@ -54,4 +54,27 @@ describe("evaluateHealth", () => {
   it("is unknown with a zero budget", () => {
     expect(evaluateHealth(snapshot([], 1_845_000, 0))).toBe("unknown");
   });
+});
+
+it("resolves partial overrides over the defaults", () => {
+  expect(resolveThresholds({ warningBudgetRatio: 0.5 })).toEqual({
+    warningBudgetRatio: 0.5,
+    criticalBalanceCents: DEFAULT_THRESHOLDS.criticalBalanceCents,
+  });
+});
+
+it("uses custom thresholds when evaluating health", () => {
+  expect(
+    evaluateHealth(
+      snapshot([tx("1", "2026-12-01", -840_000)], 1_845_000),
+      resolveThresholds({ warningBudgetRatio: 0.5 }),
+    ),
+  ).toBe("warning");
+});
+
+it("rejects invalid thresholds", () => {
+  expect(() => resolveThresholds({ warningBudgetRatio: 1.5 })).toThrow(RangeError);
+  expect(() => resolveThresholds({ warningBudgetRatio: -0.1 })).toThrow(RangeError);
+  expect(() => resolveThresholds({ criticalBalanceCents: -1 })).toThrow(RangeError);
+  expect(() => resolveThresholds({ warningBudgetRatio: Number.NaN })).toThrow(RangeError);
 });
