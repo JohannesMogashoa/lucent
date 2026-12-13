@@ -1,13 +1,19 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   type ComponentType,
   type CSSProperties,
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { SCREENS, type SimulatorEvent, type SimulatorState } from "../../server/domain/device";
+import {
+  SCREENS,
+  findActiveAlert,
+  type SimulatorEvent,
+  type SimulatorState,
+} from "../../server/domain/device";
 import { Overview } from "./screens/Overview";
 import { Spending } from "./screens/Spending";
 import { Commitments } from "./screens/Commitments";
@@ -31,7 +37,7 @@ export interface DeviceProps {
   holdMs?: number;
 }
 
-export function Device({ state, onEvent }: DeviceProps) {
+export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
   const Screen = SCREENS_BY_ID[state.device.screen];
   const drag = useRef<{
     startX: number;
@@ -42,6 +48,40 @@ export function Device({ state, onEvent }: DeviceProps) {
     moved: boolean;
   } | null>(null);
   const draggedRef = useRef(false);
+  const holdTimer = useRef<number | null>(null);
+  const holdFiredRef = useRef(false);
+
+  function activeAlertId(): string | null {
+    const active = findActiveAlert(state.finance);
+    return active?.id ?? null;
+  }
+
+  function handleMainPointerDown() {
+    holdFiredRef.current = false;
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = window.setTimeout(() => {
+      holdFiredRef.current = true;
+      const id = activeAlertId();
+      if (id) onEvent({ type: "ALERT_ACKNOWLEDGED", notificationId: id });
+      else onEvent({ type: "REFRESH_REQUESTED" });
+    }, holdMs);
+  }
+
+  function handleMainPointerUp() {
+    if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    if (!holdFiredRef.current) onEvent({ type: "REFRESH_REQUESTED" });
+  }
+
+  function handleMainClick(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0) onEvent({ type: "REFRESH_REQUESTED" });
+  }
+
+  useEffect(() => {
+    return () => {
+      if (holdTimer.current !== null) window.clearTimeout(holdTimer.current);
+    };
+  }, []);
 
   function handleDialPointerDown(event: PointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -138,6 +178,10 @@ export function Device({ state, onEvent }: DeviceProps) {
         className={styles.mainButton}
         data-testid="main-button"
         aria-label="Refresh financial information; hold to acknowledge an alert"
+        onPointerDown={handleMainPointerDown}
+        onPointerUp={handleMainPointerUp}
+        onPointerCancel={handleMainPointerUp}
+        onClick={handleMainClick}
       >
         <span className={styles.mainIcon} aria-hidden="true">
           +
