@@ -1,6 +1,12 @@
 "use client";
 
-import type { ComponentType, CSSProperties } from "react";
+import {
+  useRef,
+  type ComponentType,
+  type CSSProperties,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import { SCREENS, type SimulatorEvent, type SimulatorState } from "../../server/domain/device";
 import { Overview } from "./screens/Overview";
 import { Spending } from "./screens/Spending";
@@ -27,6 +33,58 @@ export interface DeviceProps {
 
 export function Device({ state, onEvent }: DeviceProps) {
   const Screen = SCREENS_BY_ID[state.device.screen];
+  const drag = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    distance: number;
+    moved: boolean;
+  } | null>(null);
+  const draggedRef = useRef(false);
+
+  function handleDialPointerDown(event: PointerEvent<HTMLButtonElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      distance: 0,
+      moved: false,
+    };
+    draggedRef.current = false;
+  }
+
+  function handleDialPointerMove(event: PointerEvent<HTMLButtonElement>) {
+    const current = drag.current;
+    if (!current) return;
+    const dx = event.clientX - current.lastX;
+    const dy = event.clientY - current.lastY;
+    current.lastX = event.clientX;
+    current.lastY = event.clientY;
+    const dominant = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+    current.distance += Math.abs(dominant);
+    if (current.distance >= 28) {
+      current.distance = 0;
+      current.moved = true;
+      draggedRef.current = true;
+      onEvent({ type: dominant > 0 ? "SCREEN_NEXT" : "SCREEN_PREV" });
+    }
+  }
+
+  function endDialDrag() {
+    drag.current = null;
+  }
+
+  function handleDialClick(event: MouseEvent<HTMLButtonElement>) {
+    if (draggedRef.current) {
+      event.preventDefault();
+      draggedRef.current = false;
+      return;
+    }
+    onEvent({ type: "SCREEN_NEXT" });
+  }
 
   return (
     <div
@@ -63,6 +121,11 @@ export function Device({ state, onEvent }: DeviceProps) {
         className={styles.dial}
         data-testid="dial"
         aria-label="Rotate device screen"
+        onPointerDown={handleDialPointerDown}
+        onPointerMove={handleDialPointerMove}
+        onPointerUp={endDialDrag}
+        onPointerCancel={endDialDrag}
+        onClick={handleDialClick}
       >
         <span
           className={styles.knob}
