@@ -49,5 +49,6 @@ describe("useSimulator", () => {
     render(<Harness provider={{ getSnapshot }} bootMs={0} />);
 
     await waitFor(() => expect(screen.getByTestId("error")).toHaveTextContent("Unavailable"));
+    expect(screen.getByTestId("phase")).toHaveTextContent("disconnected");
   });
 });

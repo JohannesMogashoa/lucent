@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useActorRef, useSelector } from "@xstate/react";
 import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructure/demoData";
 import { createDemoProvider } from "../../server/infrastructure/demoProvider";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
-import { createInitialState, reducer } from "../../server/domain/device";
+import {
+  createInitialState,
+  toSimulatorState,
+  type DevicePhase,
+  type SimulatorEvent,
+} from "../../server/domain/device";
+import { createDeviceMachine } from "../../server/domain/deviceMachine";
 
 const DEFAULT_BOOT_MS = 600;
 
@@ -17,68 +24,89 @@ export interface UseSimulatorOptions {
   bootMs?: number;
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : "Refresh failed.";
+}
+
 export function useSimulator(options: UseSimulatorOptions = {}) {
   const { initialPreset = "healthy", provider, bootMs = DEFAULT_BOOT_MS } = options;
   const [preset, setPresetState] = useState<DemoPresetId>(initialPreset);
-  const [state, dispatch] = useReducer(reducer, undefined, () =>
-    createInitialState(createDemoSnapshot(PLACEHOLDER_NOW, initialPreset)),
+
+  const machine = useMemo(
+    () =>
+      createDeviceMachine(createInitialState(createDemoSnapshot(PLACEHOLDER_NOW, initialPreset))),
+    [initialPreset],
   );
+  const actor = useActorRef(machine);
+  const state = useSelector(actor, (snapshot) =>
+    toSimulatorState(snapshot.context, snapshot.value as DevicePhase),
+  );
+
   const requestRef = useRef(0);
   const hasLoadedRef = useRef(false);
   const activeProvider = useMemo(() => provider ?? createDemoProvider(preset), [provider, preset]);
 
+  // Initial load: exactly once per mount. Preset switches use SCENARIO_CHANGED, not a reload.
   useEffect(() => {
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
-    const initialProvider = activeProvider;
-    void initialProvider.getSnapshot(new Date()).then(
+
+    const initialProvider = provider ?? createDemoProvider(initialPreset);
+    const started = Date.now();
+
+    initialProvider.getSnapshot(new Date()).then(
       (snapshot) => {
-        dispatch({ type: "SNAPSHOT_READY", snapshot });
+        actor.send({ type: "SNAPSHOT_READY", snapshot });
+        const wait = Math.max(0, bootMs - (Date.now() - started));
+        window.setTimeout(() => actor.send({ type: "BOOTED" }), wait);
       },
       (error: unknown) => {
-        dispatch({
-          type: "REFRESH_FAILED",
-          message: error instanceof Error ? error.message : "Refresh failed.",
-        });
+        actor.send({ type: "CONNECTION_LOST", message: errorMessage(error) });
       },
     );
-  }, [activeProvider]);
+  }, [actor, bootMs, initialPreset, provider]);
 
-  useEffect(() => {
-    if (bootMs <= 0) {
-      dispatch({ type: "BOOTED" });
-      return;
-    }
-    const timer = window.setTimeout(() => dispatch({ type: "BOOTED" }), bootMs);
-    return () => window.clearTimeout(timer);
-  }, [bootMs]);
+  const send = useCallback(
+    (event: SimulatorEvent) => {
+      actor.send(event);
+    },
+    [actor],
+  );
 
   const refresh = useCallback(() => {
-    if (state.device.phase === "refreshing") return;
-    dispatch({ type: "REFRESH_REQUESTED" });
+    if (
+      state.device.phase === "booting" ||
+      state.device.phase === "refreshing" ||
+      state.device.phase === "reconnecting"
+    ) {
+      return;
+    }
+
     const requestId = ++requestRef.current;
+    send({ type: "REFRESH_REQUESTED" });
+
     void activeProvider.getSnapshot(new Date()).then(
       (snapshot) => {
         if (requestId === requestRef.current) {
-          dispatch({ type: "REFRESH_SUCCEEDED", snapshot });
+          send({ type: "REFRESH_SUCCEEDED", snapshot });
         }
       },
       (error: unknown) => {
         if (requestId === requestRef.current) {
-          dispatch({
-            type: "REFRESH_FAILED",
-            message: error instanceof Error ? error.message : "Refresh failed.",
-          });
+          send({ type: "CONNECTION_LOST", message: errorMessage(error) });
         }
       },
     );
-  }, [activeProvider, state.device.phase]);
+  }, [activeProvider, send, state.device.phase]);
 
-  const setPreset = useCallback((next: DemoPresetId) => {
-    requestRef.current += 1;
-    setPresetState(next);
-    dispatch({ type: "SCENARIO_CHANGED", snapshot: createDemoSnapshot(new Date(), next) });
-  }, []);
+  const setPreset = useCallback(
+    (next: DemoPresetId) => {
+      requestRef.current += 1;
+      setPresetState(next);
+      send({ type: "SCENARIO_CHANGED", snapshot: createDemoSnapshot(new Date(), next) });
+    },
+    [send],
+  );
 
-  return { state, preset, refresh, setPreset, dispatch };
+  return { state, preset, refresh, setPreset, send };
 }

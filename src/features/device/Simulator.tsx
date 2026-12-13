@@ -17,7 +17,7 @@ export interface SimulatorProps {
 }
 
 export function Simulator({ initialPreset = "healthy", provider, bootMs, holdMs }: SimulatorProps) {
-  const { state, preset, setPreset, refresh, dispatch } = useSimulator({
+  const { state, preset, setPreset, refresh, send } = useSimulator({
     initialPreset,
     provider,
     bootMs,
@@ -29,9 +29,9 @@ export function Simulator({ initialPreset = "healthy", provider, bootMs, holdMs 
         refresh();
         return;
       }
-      dispatch(event);
+      send(event);
     },
-    [dispatch, refresh],
+    [refresh, send],
   );
 
   return (
