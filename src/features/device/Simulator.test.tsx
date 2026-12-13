@@ -5,6 +5,7 @@ import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructu
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
 import type { FinanceSnapshot } from "../../server/domain/finance";
 import type { Thresholds } from "../../server/domain/health";
+import { formatZarDevice } from "../../lib/format";
 
 type Preset = DemoPresetId;
 
@@ -130,6 +131,38 @@ function dragDial(direction: 1 | -1): void {
 
 function pressKey(key: string): void {
   fireEvent.keyDown(window, { key });
+}
+
+const SCREEN_ORDER = ["overview", "spending", "commitments", "savings", "notifications"] as const;
+type ScreenName = (typeof SCREEN_ORDER)[number];
+
+/** Normalises whitespace so assertions work with the device's mid-element text. */
+function normalizeText(value: string): string {
+  return value.replace(/[\s\u00a0\u202f\u2009]+/g, " ");
+}
+
+function expectTextContaining(element: HTMLElement, expected: string): void {
+  expect(normalizeText(element.textContent ?? "")).toContain(normalizeText(expected));
+}
+
+/** Asserts a formatted amount regardless of the locale's grouping separator. */
+function expectMoney(element: HTMLElement, cents: number): void {
+  const squash = (value: string) => value.replace(/[\s\u00a0\u202f\u2009]/g, "");
+  expect(squash(element.textContent ?? "")).toContain(squash(formatZarDevice(cents)));
+}
+
+/** Moves the dial from the current screen to the target screen. */
+function goToScreen(screenId: ScreenName): void {
+  const current = screen.getByTestId("screen").getAttribute("data-screen") as ScreenName;
+  const steps =
+    (SCREEN_ORDER.indexOf(screenId) - SCREEN_ORDER.indexOf(current) + SCREEN_ORDER.length) %
+    SCREEN_ORDER.length;
+
+  for (let index = 0; index < steps; index += 1) {
+    pressKey("ArrowRight");
+  }
+
+  expect(screen.getByTestId("screen")).toHaveAttribute("data-screen", screenId);
 }
 
 beforeAll(() => {
@@ -349,5 +382,127 @@ describe("Simulator", () => {
       expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready"),
     );
     expect(screen.queryByTestId("stale-banner")).toBeNull();
+  });
+
+  it("covers the five financial scenarios from the scenario panel", async () => {
+    await renderSimulator("healthy");
+
+    // The two new controls are present with clear labels and stable testids.
+    expect(screen.getByRole("button", { name: /Upcoming debit/ })).toHaveAttribute(
+      "data-testid",
+      "scenario-upcoming-debit",
+    );
+    expect(screen.getByRole("button", { name: /Savings milestone/ })).toHaveAttribute(
+      "data-testid",
+      "scenario-savings-milestone",
+    );
+
+    // 1. Healthy: green, ready, the cheque balance and next the car payment.
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
+    expect(screen.getByTestId("screen-overview")).toHaveTextContent("Next: Car payment");
+    expectMoney(screen.getByTestId("screen-overview"), 1_845_000);
+
+    // 2. Spending warning: amber, alerting, 87% of budget and its warning.
+    fireEvent.click(screen.getByTestId("scenario-warning"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "warning");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-screen", "overview");
+
+    goToScreen("notifications");
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent("Budget at 87%");
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent(
+      "Spending is close to the R 10,000.00 monthly budget.",
+    );
+    goToScreen("overview");
+
+    // 3. Low balance: red, alerting, the low balance and its critical alert.
+    fireEvent.click(screen.getByTestId("scenario-critical"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "critical");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting");
+    expectMoney(screen.getByTestId("screen-overview"), 125_000);
+
+    goToScreen("notifications");
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent("Low available balance");
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent(
+      "Cheque balance is R 1,250.00.",
+    );
+    goToScreen("overview");
+
+    // 4. Upcoming debit: healthy but alerting for the school-fees reminder, with
+    // the next commitment showing School fees R 8,500 due in 1 day.
+    fireEvent.click(screen.getByTestId("scenario-upcoming-debit"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting");
+    expect(screen.getByTestId("screen-overview")).toHaveTextContent("Next: School fees");
+    expectMoney(screen.getByTestId("screen-overview"), 850_000);
+    expect(screen.getByTestId("screen-overview")).toHaveTextContent("IN 1 D");
+
+    goToScreen("commitments");
+    expect(screen.getByTestId("screen-commitments")).toHaveTextContent("School fees");
+    expectMoney(screen.getByTestId("screen-commitments"), 850_000);
+
+    goToScreen("notifications");
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent(
+      "School fees due tomorrow",
+    );
+    expect(screen.getByTestId("screen-notifications")).toHaveTextContent(
+      "R 8,500.00 due in 1 day.",
+    );
+
+    // 5. Savings milestone: ready/healthy, 75%, Three quarters and the remaining amount to go.
+    fireEvent.click(screen.getByTestId("scenario-savings-milestone"));
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "healthy");
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready");
+
+    goToScreen("savings");
+    const savings = screen.getByTestId("screen-savings");
+    expect(savings).toHaveAttribute("data-progress-percent", "75");
+    expect(savings).toHaveAttribute("data-milestone", "Three quarters");
+    expectTextContaining(savings, `${formatZarDevice(37_500_000)} to go · 75% · Three quarters`);
+    expectTextContaining(savings, formatZarDevice(112_500_000));
+    expectTextContaining(savings, formatZarDevice(150_000_000));
+  });
+
+  it("marks last-known data stale offline and restores current data on reconnect", async () => {
+    const { provider, resolveRefresh } = controllableProvider("healthy");
+    await renderSimulator("healthy", { provider });
+
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
+    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Last updated: \d/);
+
+    // 6. Banking/API unavailable: last-known data stays visible but is marked stale.
+    fireEvent.click(screen.getByTestId("simulate-offline"));
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "disconnected");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("CONNECTION LOST");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("LAST UPDATED");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-stale", "true");
+    expect(screen.getByTestId("last-updated")).toHaveTextContent(/Last updated: \d/);
+    expect(screen.getByText("Offline")).toBeInTheDocument();
+    expect(screen.getByTestId("reconnect")).toHaveTextContent("Reconnect");
+    expect(screen.getByTestId("reconnect")).toHaveTextContent(
+      "Still offline — press to retry and restore current data.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Simulated offline");
+
+    // 7. Connection restored: retry reconnects, then the fresh snapshot wins.
+    fireEvent.click(screen.getByTestId("reconnect"));
+
+    expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "reconnecting");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("RECONNECTING");
+
+    resolveRefresh(createDemoSnapshot(new Date(), "critical"));
+
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting"),
+    );
+    expect(screen.getByTestId("device")).toHaveAttribute("data-health", "critical");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "125000");
+    expect(screen.queryByTestId("stale-banner")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Simulated")).toBeInTheDocument();
   });
 });

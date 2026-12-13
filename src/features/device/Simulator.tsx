@@ -55,6 +55,7 @@ export function Simulator({
             preset={preset}
             onChange={setPreset}
             onConnectionLost={() => send({ type: "CONNECTION_LOST", message: "Simulated offline" })}
+            onRetry={refresh}
             phase={state.device.phase}
             lastUpdatedAt={state.device.lastUpdatedAt}
             refreshError={state.device.refreshError}

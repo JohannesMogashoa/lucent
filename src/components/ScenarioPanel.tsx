@@ -5,6 +5,12 @@ const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = 
   { id: "healthy", label: "Healthy", detail: "Green · spending on track" },
   { id: "warning", label: "Spending warning", detail: "Amber · budget at 87%" },
   { id: "critical", label: "Low balance", detail: "Red · R 1,250.00 available" },
+  { id: "upcoming-debit", label: "Upcoming debit", detail: "Warning · school fees due tomorrow" },
+  {
+    id: "savings-milestone",
+    label: "Savings milestone",
+    detail: "Info · 75% of emergency fund",
+  },
 ];
 
 const isStale = (phase: DevicePhase) => phase === "disconnected" || phase === "reconnecting";
@@ -13,6 +19,7 @@ interface ScenarioPanelProps {
   preset: DemoPresetId;
   onChange: (preset: DemoPresetId) => void;
   onConnectionLost: () => void;
+  onRetry: () => void;
   phase: DevicePhase;
   lastUpdatedAt: string | null;
   refreshError: string | null;
@@ -22,10 +29,13 @@ export function ScenarioPanel({
   preset,
   onChange,
   onConnectionLost,
+  onRetry,
   phase,
   lastUpdatedAt,
   refreshError,
 }: ScenarioPanelProps) {
+  const canRetry = isStale(phase);
+
   return (
     <section className="border-line bg-surface rounded-2xl border p-4">
       <div className="flex items-baseline justify-between gap-3">
@@ -50,20 +60,26 @@ export function ScenarioPanel({
           </button>
         ))}
       </div>
+      <p className="text-muted mt-2 text-[11px]">
+        Covers: healthy · spending warning · low balance · upcoming debit · savings milestone · API
+        unavailable · reconnect
+      </p>
       <button
         type="button"
-        data-testid="simulate-offline"
-        onClick={onConnectionLost}
+        data-testid={canRetry ? "reconnect" : "simulate-offline"}
+        onClick={canRetry ? onRetry : onConnectionLost}
         className="border-line bg-paper hover:border-ink mt-3 rounded-xl border px-3 py-2 text-left transition-colors"
       >
-        <span className="block text-sm font-medium">Simulate connection lost</span>
+        <span className="block text-sm font-medium">
+          {canRetry ? "Reconnect" : "Simulate connection lost"}
+        </span>
         <span className="text-muted block text-xs">
-          {isStale(phase)
-            ? "Still offline — press the device button to retry."
+          {canRetry
+            ? "Still offline — press to retry and restore current data."
             : "Demo only · shows last-known data as stale."}
         </span>
       </button>
-      <p className="text-muted mt-3 font-mono text-[11px]">
+      <p className="text-muted mt-3 font-mono text-[11px]" data-testid="last-updated">
         Last updated:{" "}
         {lastUpdatedAt ? new Date(lastUpdatedAt).toLocaleTimeString("en-ZA") : "not yet"}
       </p>
