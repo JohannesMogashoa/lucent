@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInitialState, phaseFor, type SimulatorState } from "./device";
+import { createInitialState, phaseFor, reducer, type SimulatorState } from "./device";
 import { createDemoSnapshot } from "../infrastructure/demoData";
 import type { FinanceSnapshot } from "./finance";
 
@@ -40,5 +40,98 @@ describe("device phase", () => {
     expect(state.device.phase).toBe("booting");
     expect(state.device.screen).toBe("overview");
     expect(state.device.lastUpdatedAt).toBeNull();
+  });
+});
+
+function booted(preset: "healthy" | "warning" | "critical" = "healthy"): SimulatorState {
+  return reducer(readyState(preset), { type: "BOOTED" });
+}
+
+describe("device reducer", () => {
+  it("wraps navigation in both directions", () => {
+    let state = booted();
+    state = reducer(state, { type: "SCREEN_PREV" });
+    expect(state.device.screen).toBe("notifications");
+    state = reducer(state, { type: "SCREEN_NEXT" });
+    expect(state.device.screen).toBe("overview");
+  });
+
+  it("ignores navigation while booting or refreshing", () => {
+    const booting = readyState("healthy");
+    expect(reducer(booting, { type: "SCREEN_NEXT" }).device.screen).toBe("overview");
+    const refreshing = reducer(booted(), { type: "REFRESH_REQUESTED" });
+    expect(reducer(refreshing, { type: "SCREEN_NEXT" }).device.screen).toBe("overview");
+  });
+
+  it("is duplicate-safe for refresh requests", () => {
+    const first = reducer(booted(), { type: "REFRESH_REQUESTED" });
+    expect(reducer(first, { type: "REFRESH_REQUESTED" })).toEqual(first);
+  });
+
+  it("updates data, health and last-updated on success", () => {
+    const current = booted("healthy");
+    const next = createDemoSnapshot(new Date(now.getTime() + 60_000), "warning");
+    const updated = reducer(current, { type: "REFRESH_SUCCEEDED", snapshot: next });
+    expect(updated.finance).toBe(next);
+    expect(updated.health).toBe("warning");
+    expect(updated.device.lastUpdatedAt).toBe(next.asOf);
+    expect(updated.device.phase).toBe("alerting");
+  });
+
+  it("acknowledges the only active warning and leaves alerting", () => {
+    const warning = booted("warning");
+    const active = warning.finance.notifications.find(
+      (notification) => notification.severity === "warning",
+    )!;
+    const acknowledged = reducer(warning, {
+      type: "ALERT_ACKNOWLEDGED",
+      notificationId: active.id,
+    });
+    expect(acknowledged.device.phase).toBe("acknowledged");
+    expect(
+      acknowledged.finance.notifications.find((notification) => notification.id === active.id)
+        ?.acknowledged,
+    ).toBe(true);
+  });
+
+  it("does not change phase when acknowledging an info-only notification", () => {
+    const healthy = booted("healthy");
+    const info = healthy.finance.notifications[0]!;
+    expect(
+      reducer(healthy, { type: "ALERT_ACKNOWLEDGED", notificationId: info.id }).device.phase,
+    ).toBe("ready");
+  });
+
+  it("resets to overview with the new scenario", () => {
+    const critical = createDemoSnapshot(now, "critical");
+    const changed = reducer(booted("healthy"), { type: "SCENARIO_CHANGED", snapshot: critical });
+    expect(changed.device.screen).toBe("overview");
+    expect(changed.health).toBe("critical");
+    expect(changed.device.phase).toBe("alerting");
+    expect(changed.device.lastUpdatedAt).toBe(critical.asOf);
+  });
+
+  it("records refresh failure and restores the prior phase", () => {
+    const current = booted("healthy");
+    const refreshing = reducer(current, { type: "REFRESH_REQUESTED" });
+    const failed = reducer(refreshing, { type: "REFRESH_FAILED", message: "Offline" });
+    expect(failed.device.phase).toBe("ready");
+    expect(failed.device.refreshError).toBe("Offline");
+  });
+
+  it("only selects alerts on the notifications screen", () => {
+    const overview = booted();
+    expect(
+      reducer(overview, { type: "ALERT_SELECTED", notificationId: "x" }).device
+        .selectedNotificationId,
+    ).toBeNull();
+    let notifications = overview;
+    for (let index = 0; index < 4; index += 1) {
+      notifications = reducer(notifications, { type: "SCREEN_NEXT" });
+    }
+    expect(
+      reducer(notifications, { type: "ALERT_SELECTED", notificationId: "x" }).device
+        .selectedNotificationId,
+    ).toBe("x");
   });
 });
