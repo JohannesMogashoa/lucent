@@ -61,6 +61,20 @@ function immediateProvider(preset: Preset): FinanceProvider {
   };
 }
 
+/** Resolves the initial load immediately, then fails every refresh. */
+function failingAfterFirst(preset: Preset): FinanceProvider {
+  let first = true;
+  return {
+    getSnapshot: async (now: Date) => {
+      if (first) {
+        first = false;
+        return createDemoSnapshot(now, preset);
+      }
+      throw new Error("Offline");
+    },
+  };
+}
+
 /**
  * Waits for the async hook's real snapshot (not the deterministic placeholder)
  * and for the device to leave boot.
@@ -234,5 +248,46 @@ describe("Simulator", () => {
       expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "alerting"),
     );
     expect(screen.getByTestId("device")).toHaveAttribute("data-health", "critical");
+  });
+
+  it("shows a stale banner and keeps the last-known balance when a refresh fails", async () => {
+    render(
+      <Simulator
+        initialPreset="healthy"
+        provider={failingAfterFirst("healthy")}
+        bootMs={0}
+        holdMs={20}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "ready"),
+    );
+
+    const mainButton = screen.getByTestId("main-button");
+    fireEvent.pointerDown(mainButton, { clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(mainButton, { clientX: 100, clientY: 100 });
+
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "disconnected"),
+    );
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("CONNECTION LOST");
+    expect(screen.getByTestId("stale-banner")).toHaveTextContent("LAST UPDATED");
+    expect(screen.getByTestId("screen")).toHaveAttribute("data-balance-cents", "1845000");
+  });
+
+  it("shows a no-data panel when the initial load fails", async () => {
+    const failingProvider: FinanceProvider = {
+      getSnapshot: async () => {
+        throw new Error("Unavailable");
+      },
+    };
+
+    render(<Simulator initialPreset="healthy" provider={failingProvider} bootMs={0} holdMs={20} />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("device")).toHaveAttribute("data-phase", "disconnected"),
+    );
+    expect(screen.getByTestId("screen-no-data")).toHaveTextContent("CONNECTION LOST");
+    expect(screen.queryByTestId("screen-overview")).toBeNull();
   });
 });

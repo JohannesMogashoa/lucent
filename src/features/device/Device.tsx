@@ -11,9 +11,11 @@ import {
 import {
   SCREENS,
   findActiveAlert,
+  type DevicePhase,
   type SimulatorEvent,
   type SimulatorState,
 } from "../../server/domain/device";
+import { formatDeviceTime } from "../../lib/format";
 import { Overview } from "./screens/Overview";
 import { Spending } from "./screens/Spending";
 import { Commitments } from "./screens/Commitments";
@@ -22,6 +24,46 @@ import { Notifications } from "./screens/Notifications";
 import styles from "./device.module.css";
 
 type ScreenProps = { state: SimulatorState; onEvent: (event: SimulatorEvent) => void };
+
+function isStale(phase: DevicePhase): boolean {
+  return phase === "disconnected" || phase === "reconnecting";
+}
+
+function NoDataPanel({ phase, error }: { phase: DevicePhase; error: string | null }) {
+  return (
+    <div className={styles.screenInner} data-testid="screen-no-data">
+      <span className={styles.eyebrow}>{phase === "disconnected" ? "No data" : "Waiting"}</span>
+      <span className={styles.value}>OFFLINE</span>
+      <span className={styles.meta}>
+        {phase === "disconnected" ? "CONNECTION LOST" : "RECONNECTING"}
+      </span>
+      {error ? <span className={styles.meta}>{error}</span> : null}
+      <span className={styles.meta}>Press the main button to retry.</span>
+    </div>
+  );
+}
+
+function StaleBanner({
+  phase,
+  lastUpdatedAt,
+  error,
+}: {
+  phase: DevicePhase;
+  lastUpdatedAt: string;
+  error: string | null;
+}) {
+  return (
+    <div className={styles.staleBanner} data-testid="stale-banner" data-phase={phase}>
+      <span className={styles.staleTitle}>
+        {phase === "disconnected" ? "CONNECTION LOST" : "RECONNECTING"}
+      </span>
+      <span className={styles.meta}>
+        LAST UPDATED {formatDeviceTime(lastUpdatedAt)}
+        {error ? ` · ${error}` : ""}
+      </span>
+    </div>
+  );
+}
 
 const SCREENS_BY_ID: Record<string, ComponentType<ScreenProps>> = {
   overview: Overview,
@@ -177,8 +219,19 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
             <span className={styles.bootWordmark}>LUCENT</span>
             <span className={styles.bootStatus}>BOOTING</span>
           </div>
+        ) : state.device.lastUpdatedAt === null ? (
+          <NoDataPanel phase={state.device.phase} error={state.device.refreshError} />
         ) : (
-          <Screen state={state} onEvent={onEvent} />
+          <>
+            {isStale(state.device.phase) ? (
+              <StaleBanner
+                phase={state.device.phase}
+                lastUpdatedAt={state.device.lastUpdatedAt}
+                error={state.device.refreshError}
+              />
+            ) : null}
+            <Screen state={state} onEvent={onEvent} />
+          </>
         )}
       </div>
 

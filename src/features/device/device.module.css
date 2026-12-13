@@ -177,6 +177,32 @@
   letter-spacing: 0.22em;
 }
 
+.staleBanner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4cqw;
+  padding: 1.6cqw 3cqw;
+  background: rgba(11, 12, 14, 0.97);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fbbf24;
+}
+
+.staleBanner[data-phase="reconnecting"] {
+  color: #d7d3c8;
+  border-bottom-color: rgba(156, 163, 175, 0.4);
+}
+
+.staleTitle {
+  font-size: clamp(8px, 1.9cqw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
 .screenInner {
   display: flex;
   height: 100%;
