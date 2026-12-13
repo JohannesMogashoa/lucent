@@ -39,6 +39,8 @@ export interface DeviceProps {
 
 export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
   const Screen = SCREENS_BY_ID[state.device.screen];
+  const chequeBalance = state.finance.accounts.find((account) => account.kind === "cheque")
+    ?.balanceCents;
   const drag = useRef<{
     startX: number;
     startY: number;
@@ -166,6 +168,9 @@ export function Device({ state, onEvent, holdMs = 600 }: DeviceProps) {
         className={styles.screen}
         data-testid="screen"
         data-screen={state.device.screen}
+        data-balance-cents={
+          state.device.screen === "overview" ? chequeBalance : undefined
+        }
         aria-live="polite"
       >
         {state.device.phase === "booting" ? (
