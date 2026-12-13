@@ -59,3 +59,56 @@ pnpm start
 | `test:watch`   | `vitest`             | re-run tests on change        |
 | `format`       | `prettier --write .` | format                        |
 | `format:check` | `prettier --check .` | verify formatting             |
+
+## Project structure
+
+```text
+.
+├── src/
+│   ├── app/        # App Router: layout, page, globals.css, favicon
+│   ├── lib/        # small pure helpers (formatZar)
+│   └── test/       # Vitest setup
+├── AGENTS.md       # project source of truth
+├── package.json
+└── ...             # existing configs and lockfile
+```
+
+Later milestones add `src/components/`, `src/features/`, and `src/server/`; they are not
+present in M0 and are not claimed here.
+
+## Demo data and privacy
+
+Current and future demo data are fictional and labelled. No credentials belong in the
+repository. `.env.example` documents reserved, empty Investec variables for a later
+server-side integration; never commit real secrets. Keep Investec credentials and API calls
+server-side in the integration milestone.
+
+## Architecture boundaries (per AGENTS.md)
+
+- Domain logic must not import React, Next.js UI components, or browser-only APIs.
+- The device renderer receives state and renders it; it must not calculate financial health.
+- User interactions dispatch explicit events to a device controller/state machine.
+- Data providers sit behind a common interface so demo and Investec data share one app.
+- Investec credentials and API calls stay server-side; secrets never reach client bundles.
+
+## Roadmap
+
+- M0 — foundation (this milestone): tooling, docs, licence, env example, test command.
+- M1 — device shell: five screens, mock data, mouse/keyboard, responsive layout.
+- M2 — device behaviour: XState lifecycle, refresh/acknowledge/connection-failure tests.
+- M3 — financial simulation: domain models, deterministic calculations, thresholds, scenarios.
+- M4 — Investec integration: server-side provider, mapping, errors, safe refresh.
+- M5 — demo and submission readiness: E2E, docs, architecture/parts list, demo video.
+
+Later: desktop overlay (Electron is likely) and optional hardware/Wokwi simulation.
+
+## Known gaps
+
+- No device UI, financial calculations, auth, database, or Investec integration yet.
+- Disconnected/stale data handling is not implemented (M3/M4).
+- Hosting, database, and final health thresholds are unresolved (AGENTS.md §12).
+- E2E/Playwright coverage is a later milestone; M0 confidence comes from tooling and unit tests.
+
+## Licence
+
+MIT — see [LICENSE](./LICENSE).
