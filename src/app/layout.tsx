@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Lucent — Financial companion",
-  description:
-    "A simulated desktop device for fictional personal finance data. Foundation milestone.",
+  description: "A simulated desktop device for fictional personal finance data.",
+  applicationName: "Lucent",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
