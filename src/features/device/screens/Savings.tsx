@@ -1,27 +1,33 @@
 import type { SimulatorState } from "../../../server/domain/device";
+import { calculateFinancials } from "../../../server/domain/calculations";
 import { formatDeviceTime, formatZarDevice } from "../../../lib/format";
 import styles from "../device.module.css";
 
 export function Savings({ state }: { state: SimulatorState }) {
-  const goal = state.finance.savingsGoal;
-  const percent = Math.min(100, Math.round((goal.currentCents / goal.targetCents) * 100));
+  const calculations = calculateFinancials(state.finance, new Date(state.finance.asOf), {
+    upcomingHorizonDays: 30,
+  });
+  const savings = calculations.savings;
+  const milestone = savings.milestone ? ` · ${savings.milestone.label}` : "";
 
   return (
     <div
       className={styles.screenInner}
       data-testid="screen-savings"
-      data-progress-cents={goal.currentCents}
+      data-progress-cents={savings.currentCents}
+      data-progress-percent={savings.percent}
+      data-milestone={savings.milestone?.label ?? ""}
     >
       <span className={styles.eyebrow}>Savings</span>
-      <span className={styles.value}>{formatZarDevice(goal.currentCents)}</span>
+      <span className={styles.value}>{formatZarDevice(savings.currentCents)}</span>
       <span className={styles.meta}>
-        of {formatZarDevice(goal.targetCents)} · {percent}%
+        of {formatZarDevice(savings.targetCents)} · {savings.percent}%
       </span>
       <div className={styles.bar}>
-        <span style={{ width: `${percent}%` }} />
+        <span style={{ width: `${savings.percent}%` }} />
       </div>
       <span className={styles.meta}>
-        {formatZarDevice(goal.targetCents - goal.currentCents)} to go · {percent}%
+        {`${formatZarDevice(savings.remainingCents)} to go · ${savings.percent}%${milestone}`}
       </span>
       <span className={styles.meta}>
         DEMO · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
