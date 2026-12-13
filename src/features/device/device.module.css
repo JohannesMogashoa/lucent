@@ -1,3 +1,53 @@
 .device {
-  display: block;
+  position: relative;
+  container-type: inline-size;
+  width: min(100%, 680px);
+  aspect-ratio: 680 / 240;
+  margin: 0 auto;
+  padding: 4cqw;
+  border-radius: 4cqw;
+  background: radial-gradient(120% 140% at 22% 0%, #3a3d42 0%, #26282c 46%, #1e2023 100%);
+  box-shadow:
+    0 24px 60px -24px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.5);
+  color: #e8e6de;
+  font-family: var(--font-geist-mono);
+  user-select: none;
+}
+
+.screen {
+  position: absolute;
+  left: 7%;
+  top: 17%;
+  width: 56%;
+  height: 50%;
+  border-radius: 2.4cqw;
+  background: #0b0c0e;
+  box-shadow:
+    inset 0 2cqw 4cqw rgba(0, 0, 0, 0.85),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  padding: 3cqw 3.4cqw;
+  overflow: hidden;
+}
+
+.bootScreen {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1cqw;
+  font-size: clamp(10px, 2.4cqw, 18px);
+  letter-spacing: 0.2em;
+}
+
+.bootWordmark {
+  color: #e8e6de;
+}
+
+.bootStatus {
+  color: #9a988f;
+  font-size: clamp(8px, 1.7cqw, 12px);
 }
