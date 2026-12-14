@@ -4,13 +4,15 @@ Lucent is a personal financial companion presented through a compact desktop dev
 first deliverable is a browser-based simulator: a matte graphite device with a monochrome
 OLED screen, a rotary dial and a main button, showing five fictional ZAR screens.
 
-> Status: **Milestone 3 — financial simulation implemented.** The simulator boots to Overview,
-> navigates all five screens with the dial, drag or arrow keys, refreshes with the main button or
-> `R`, acknowledges alerts with a long press or `A`, and supports five demo presets plus a
-> connection-loss/reconnect control. Pure calculations, configurable thresholds, seeded demo
+> Status: **Milestone 4 — Investec read-only integration implemented.** The simulator boots to
+> Overview, navigates all five screens with the dial, drag or arrow keys, refreshes with the main
+> button or `R`, acknowledges alerts with a long press or `A`, and supports five demo presets plus
+> a connection-loss/reconnect control. Pure calculations, configurable thresholds, seeded demo
 > data and explicit freshness (5-minute stale threshold, 30-second tick, `DATA STALE` vs
-> `CONNECTION LOST`/`RECONNECTING`) are in place. XState owns the device lifecycle; Investec
-> integration and E2E remain later milestones (see [Known gaps](#known-gaps)).
+> `CONNECTION LOST`/`RECONNECTING`) are in place. A server-side Investec Private Bank provider
+> behind `GET /api/finance` is opt-in via `INVESTEC_ENVIRONMENT`; demo mode stays the default.
+> XState owns the device lifecycle; E2E/Playwright and the production live smoke remain later
+> milestones (see [Known gaps](#known-gaps)).
 
 ## What it is / is not
 
@@ -53,19 +55,19 @@ pnpm start
 
 ## Scripts
 
-| Script         | Command              | Purpose                       |
-| -------------- | -------------------- | ----------------------------- |
-| `dev`          | `next dev`           | development server            |
-| `build`        | `next build`         | production build              |
-| `start`        | `next start`         | serve the production build    |
-| `lint`         | `eslint .`           | lint                          |
-| `typecheck`    | `tsc --noEmit`       | TypeScript checks             |
-| `test`         | `vitest run`         | run unit/component tests once |
-| `test:watch`   | `vitest`             | re-run tests on change        |
-| `format`       | `prettier --write .` | format                        |
-| `format:check` | `prettier --check .` | verify formatting             |
+| Script         | Command              | Purpose                              |
+| -------------- | -------------------- | ------------------------------------ |
+| `dev`          | `next dev`           | development server                   |
+| `build`        | `next build`         | production build                     |
+| `start`        | `next start`         | serve the production build           |
+| `lint`         | `eslint .`           | lint                                 |
+| `typecheck`    | `tsc --noEmit`       | TypeScript checks                    |
+| `test`         | `vitest run`         | run unit/component/server tests once |
+| `test:watch`   | `vitest`             | re-run tests on change               |
+| `format`       | `prettier --write .` | format                               |
+| `format:check` | `prettier --check .` | verify formatting                    |
 
-Current gate: 100 tests across 10 files, plus lint, typecheck, Prettier and a production build,
+Current gate: 192 tests across 22 files, plus lint, typecheck, Prettier and a production build,
 all passing. Manual smoke covers all seven scenarios and five screens at desktop 1280 and mobile
 390 with no console errors or horizontal overflow.
 
@@ -116,6 +118,43 @@ known screen.
 - The demo provider is behind the `FinanceProvider` interface, so a live provider can replace it
   without changing the device or domain code.
 
+## Live mode (Investec, read-only)
+
+Live mode is opt-in at deployment level and is never the default. Set
+`INVESTEC_ENVIRONMENT=sandbox` or `production` plus the server-side credentials
+(`INVESTEC_CLIENT_ID`, `INVESTEC_CLIENT_SECRET`, `INVESTEC_API_KEY`) from the deployment secret
+store; leave `INVESTEC_ENVIRONMENT` empty to stay on demo data. The app is a server component that
+reads the flag at request time (`export const dynamic = "force-dynamic"`), so changing it does not
+require a rebuild.
+
+- `GET /api/finance` is dynamic, uncached (`Cache-Control: no-store`) and returns the validated
+  `FinanceSnapshot` JSON with `source: "investec"`. The browser client
+  (`createHttpFinanceProvider`) fetches that route with `cache: "no-store"` and a timeout; the route
+  is the only place Investec credentials exist.
+- The provider obtains a 2-legged OAuth 2.0 client-credentials token (Basic auth + `x-api-key`),
+  caches it in memory per server instance and refreshes it when less than 60 seconds remain.
+  Concurrent requests share one token request and one in-flight snapshot request.
+- Accounts, balances and posted transactions come from Investec; scheduled commitments, the
+  monthly budget and the savings target are local settings (see
+  [API notes](docs/investec-api-notes.md) and `src/server/infrastructure/investec/commitments.ts`).
+- Live notifications are derived from real balances, current-month spend and upcoming local bills.
+  Demo keeps its seeded notifications so M3 behaviour is unchanged.
+- Every screen and the header badge render `LIVE` / `Investec data` from the snapshot's own
+  `source` field, not from a prop.
+- Failures are visible, never silent: `not_configured` → `503` "Live data is not configured.",
+  `authentication_failed`/`invalid_response` → `502`, `rate_limited` → `429` with `Retry-After`,
+  and anything else → `503`. Error bodies are generic and never contain tokens, secrets, account
+  numbers or upstream bodies. A failed refresh keeps last-known data and shows `CONNECTION LOST`;
+  there is no fallback to demo at runtime.
+- Limits: the token cache and single-flight guard are per server instance (not global across
+  serverless instances), up to 20 accounts, concurrency 2 per account, one retry on 408/5xx and
+  network errors, a 10 s timeout, and posted transactions only (pending items are excluded
+  because their id/units are not stable).
+
+Contract details, observed sandbox shapes, amount units and the 2-legged/3-legged decision are in
+[`docs/investec-api-notes.md`](docs/investec-api-notes.md). A production live smoke is still
+pending; see [Known gaps](#known-gaps).
+
 ## Financial calculations and thresholds
 
 - `src/server/domain/calculations.ts` is a pure, React-free calculation layer: budget progress
@@ -156,7 +195,11 @@ lucent/
 │   │   ├── screens.test.tsx  # calculations-driven screen assertions
 │   │   ├── useSimulator.test.tsx
 │   │   └── Simulator.test.tsx
-│   ├── lib/              # format.ts (device money/time formatting)
+│   ├── lib/              # format.ts (device money/time formatting), financeSnapshot.ts (wire contract)
+│   ├── app/api/finance/route.ts  # GET /api/finance (dynamic, no-store, single-flight)
+│   ├── features/device/httpFinanceProvider.ts  # browser-safe client for /api/finance
+│   ├── server/infrastructure/investec/  # config, errors, http, auth, mapping, commitments, provider
+│   └── server/api/financeRoute.test.ts  # route statuses and single-flight
 │   ├── server/
 │   │   ├── domain/
 │   │   │   ├── finance.ts, health.ts, device.ts (model, phases, events)
@@ -191,14 +234,17 @@ dependency; the hook injects a `FinanceProvider` so component tests can use a de
   stale/no-data states and a simulated connection-loss control. Complete.
 - M3 — financial simulation: pure calculations, configurable thresholds, five seeded presets,
   the seven-scenario matrix, explicit freshness and reconnect. Complete.
-- M4 — Investec integration: server-side provider, mapping, errors, safe refresh.
+- M4 — Investec integration: server-side 2-legged provider, mapping, errors, safe refresh,
+  opt-in live mode and `/api/finance`. Complete (production smoke pending).
 - M5 — demo and submission readiness: E2E, docs, architecture/parts list, demo video.
 
 Later: desktop overlay (Electron is likely) and optional hardware/Wokwi simulation.
 
 ## Known gaps
 
-- Investec integration, authentication and server-side secrets are not implemented (M4).
+- Live Investec mode is implemented and opt-in; a production live smoke and any 3-legged/consent
+  flow are not implemented (the documented flow is 2-legged and requires no consent).
+- Commitment, budget and savings-target data are local product settings, not Investec data.
 - No payments, transfers or money movement exist or are planned in the initial product.
 - Health thresholds are provisional demo defaults (85% of budget warns; R 2,500.00 is critical)
   but are configurable and validated; the final product thresholds remain a product decision.

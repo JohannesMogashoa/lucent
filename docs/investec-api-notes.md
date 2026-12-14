@@ -134,17 +134,17 @@ Accept: application/json
 
 Query parameters confirmed against the sandbox:
 
-| Parameter | Behaviour |
-| --- | --- |
-| `fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | **Supported** and honoured (Dec 1–14 returned 49 of 263 items). |
-| `from=` / `to=` | **Ignored** (returned the full history) — not used. |
-| `includePending=true` | Supported; merges `PENDING` items into the same `data.transactions` array. |
+| Parameter                               | Behaviour                                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------- |
+| `fromDate=YYYY-MM-DD&toDate=YYYY-MM-DD` | **Supported** and honoured (Dec 1–14 returned 49 of 263 items).            |
+| `from=` / `to=`                         | **Ignored** (returned the full history) — not used.                        |
+| `includePending=true`                   | Supported; merges `PENDING` items into the same `data.transactions` array. |
 
 Observed envelope:
 
 ```json
 {
-  "data": { "transactions": [ { "…": "…" } ] },
+  "data": { "transactions": [{ "…": "…" }] },
   "links": {},
   "meta": { "totalPages": 1 }
 }
@@ -152,20 +152,20 @@ Observed envelope:
 
 Posted-transaction field names (observed, 263 items for one account):
 
-| Field | Type | Meaning / use |
-| --- | --- | --- |
-| `uuid` | string | Stable transaction id; unique across items (observed 263/263 unique). |
-| `type` | string | `DEBIT` / `CREDIT` — **the sign indicator**. |
-| `transactionType` | string | Category hint (`CardPurchases`, `ATMWithdrawals`, …); may be `null`. |
-| `status` | string | `POSTED` / `PENDING`. |
-| `description` | string | Free-text description/merchant text. |
-| `amount` | number | **Decimal ZAR, always a positive magnitude** (e.g. `237.29`); the sign comes from `type`. |
-| `transactionDate` | string | `YYYY-MM-DD` (the date to use). |
-| `postingDate` / `valueDate` / `actionDate` | string \| null | Accounting/value/action dates; may be null for pending items. |
-| `postedOrder` | number | Ordering key; `0` for pending items. |
-| `runningBalance` | number | Decimal balance after the item. |
-| `accountId` | string | Owning account. |
-| `cardNumber` | string | Masked card number (not used). |
+| Field                                      | Type           | Meaning / use                                                                             |
+| ------------------------------------------ | -------------- | ----------------------------------------------------------------------------------------- |
+| `uuid`                                     | string         | Stable transaction id; unique across items (observed 263/263 unique).                     |
+| `type`                                     | string         | `DEBIT` / `CREDIT` — **the sign indicator**.                                              |
+| `transactionType`                          | string         | Category hint (`CardPurchases`, `ATMWithdrawals`, …); may be `null`.                      |
+| `status`                                   | string         | `POSTED` / `PENDING`.                                                                     |
+| `description`                              | string         | Free-text description/merchant text.                                                      |
+| `amount`                                   | number         | **Decimal ZAR, always a positive magnitude** (e.g. `237.29`); the sign comes from `type`. |
+| `transactionDate`                          | string         | `YYYY-MM-DD` (the date to use).                                                           |
+| `postingDate` / `valueDate` / `actionDate` | string \| null | Accounting/value/action dates; may be null for pending items.                             |
+| `postedOrder`                              | number         | Ordering key; `0` for pending items.                                                      |
+| `runningBalance`                           | number         | Decimal balance after the item.                                                           |
+| `accountId`                                | string         | Owning account.                                                                           |
+| `cardNumber`                               | string         | Masked card number (not used).                                                            |
 
 Observed distribution for one account: 250 `DEBIT`, 13 `CREDIT`, 263 `POSTED`, and 3 extra
 `PENDING` with `includePending=true` (amount `999`, `uuid: ""`, `postedOrder: 0`, dates `null`).
@@ -204,6 +204,51 @@ Balance: `currentBalance`/`availableBalance` `33607.16`, `currency` `ZAR`.
 Transactions: one posted debit `type: DEBIT`, `amount: 237.29`, `status: POSTED`,
 `transactionDate: 2026-09-14`, `uuid` redacted; one credit `type: CREDIT`, `amount: 550`,
 `transactionType: ATMWithdrawals`. No credentials or full account numbers are included.
+
+## Implementation mapping (M4)
+
+- `GET /za/pb/v1/accounts` -> `Account{id: accountId, name: referenceName ?? accountName,
+kind, balanceCents}`. Savings is classified by an explicit product keyword list
+  (`PrimeSaver`, `MoneyFund Tracker`, anything matching /savings/i); everything else is cheque.
+  The API has no `accountType` field, so product names are the only available signal.
+- `GET /za/pb/v1/accounts/{accountId}/balance` -> `availableBalance ?? currentBalance`, decimal
+  ZAR converted to integer cents with fixed-point arithmetic (`decimalToCents`); negative
+  balances are allowed, while non-finite amounts fail closed.
+- `GET /za/pb/v1/accounts/{accountId}/transactions?fromDate=<month start>&toDate=<today>` ->
+  posted transactions only. Sign comes from `type` (DEBIT negative, CREDIT positive) and the
+  magnitude is converted from decimal ZAR; `uuid` is the stable id, falling back to
+  `tx-{accountId}-{postedOrder}`. Pending items are excluded (empty uuid, integer amount, null
+  posting dates). Rows are capped at the newest 500 per account and filtered to the current
+  calendar month.
+- Commitments, budget and savings target: `localCommitments(now)` (four local bills), config
+  `INVESTEC_MONTHLY_BUDGET_CENTS`, config `INVESTEC_SAVINGS_GOAL_TARGET_CENTS`; savings current
+  is the sum of savings-account balances.
+- `asOf` is the server fetch time, not a statement date. Notifications come from
+  `deriveNotifications` (low balance, budget %, upcoming <= 3 days, savings >= 75% or on track).
+- Fail closed: missing balance, duplicate balances, orphan transaction, missing cheque account or
+  a payload that fails the Zod schemas all produce `invalid_response` -> HTTP 502. A zero balance
+  is valid; a missing one is not.
+
+Token/request caching: one in-memory token per server instance (60 s refresh skew, single-flight)
+and one in-flight snapshot per server instance (`GET /api/finance`). Neither is shared across
+serverless instances, so a multi-instance deployment can throttle the upstream separately.
+
+## Runbook
+
+1. Configure sandbox (server-side only, never in the repo):
+   `INVESTEC_CLIENT_ID`, `INVESTEC_CLIENT_SECRET`, `INVESTEC_API_KEY`, `INVESTEC_ENVIRONMENT=sandbox`.
+2. `pnpm install && pnpm dev`, then open the app. With the env set the header reads
+   `Investec data · read-only` and the device boots from `GET /api/finance` showing `LIVE`.
+3. Verify the endpoint directly:
+   `curl -sS -D - http://localhost:3000/api/finance -o /tmp/live.json` and check `200`,
+   `Cache-Control: no-store`, and `jq -r .source /tmp/live.json` → `investec`.
+4. Check the device: Overview shows the cheque balance; the main button refreshes
+   (`refreshing` then new data); blocking the network shows `CONNECTION LOST` with last-known
+   data and recovers on retry.
+5. Promote to production by setting `INVESTEC_ENVIRONMENT=production` and the production
+   credentials in the secret store, then redeploy. No migrations or schema changes are required.
+6. Rollback: unset `INVESTEC_ENVIRONMENT` (or remove it from the secret store) and redeploy; the
+   app returns to demo mode with seeded data. Nothing is written to a database.
 
 ## Open items / limits
 
