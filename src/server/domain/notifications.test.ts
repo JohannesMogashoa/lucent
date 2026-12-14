@@ -28,15 +28,22 @@ describe("deriveNotifications", () => {
   });
 
   it("raises a savings milestone at 75% progress", () => {
-    const notifications = deriveNotifications(createDemoSnapshot(NOW, "savings-milestone"), thresholds);
-    const milestone = notifications.find((notification) => notification.id === "notification-savings");
+    const notifications = deriveNotifications(
+      createDemoSnapshot(NOW, "savings-milestone"),
+      thresholds,
+    );
+    const milestone = notifications.find(
+      (notification) => notification.id === "notification-savings",
+    );
 
     expect(milestone).toMatchObject({ severity: "info", title: "Savings milestone: 75%" });
   });
 
   it("reports spending on track for a healthy position below the savings milestone", () => {
     const notifications = deriveNotifications(createDemoSnapshot(NOW, "healthy"), thresholds);
-    const onTrack = notifications.find((notification) => notification.id === "notification-on-track");
+    const onTrack = notifications.find(
+      (notification) => notification.id === "notification-on-track",
+    );
 
     expect(onTrack).toMatchObject({ severity: "info", title: "Spending on track" });
     expect(onTrack?.message).toContain("66%");
@@ -44,7 +51,9 @@ describe("deriveNotifications", () => {
 
   it("includes an upcoming commitment reminder within three days", () => {
     const notifications = deriveNotifications(createDemoSnapshot(NOW, "healthy"), thresholds);
-    const upcoming = notifications.find((notification) => notification.id === "notification-upcoming");
+    const upcoming = notifications.find(
+      (notification) => notification.id === "notification-upcoming",
+    );
 
     expect(upcoming).toMatchObject({ severity: "info", title: "Car payment due soon" });
     expect(upcoming?.message).toContain("in 2 days");

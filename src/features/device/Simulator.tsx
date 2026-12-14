@@ -10,7 +10,6 @@ import { useSimulator } from "./useSimulator";
 import { createHttpFinanceProvider } from "./httpFinanceProvider";
 import type { SimulatorMode } from "./mode";
 
-
 export interface SimulatorProps {
   mode?: SimulatorMode;
   initialPreset?: DemoPresetId;

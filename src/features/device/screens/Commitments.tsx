@@ -31,7 +31,8 @@ export function Commitments({ state }: { state: SimulatorState }) {
         </div>
       ))}
       <span className={styles.meta}>
-        {state.finance.source === "demo" ? "DEMO" : "LIVE"} · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
+        {state.finance.source === "demo" ? "DEMO" : "LIVE"} ·{" "}
+        {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
       </span>
     </div>
   );

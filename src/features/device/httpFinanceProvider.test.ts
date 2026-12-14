@@ -8,7 +8,12 @@ const snapshot: FinanceSnapshot = {
   accounts: [{ id: "acc-1", name: "Everyday", kind: "cheque", balanceCents: 1_845_000 }],
   transactions: [],
   commitments: [{ id: "c1", label: "Rent", amountCents: 1_250_000, dueDate: "2026-12-28" }],
-  savingsGoal: { id: "emergency", name: "Emergency fund", targetCents: 15_000_000, currentCents: 9_640_000 },
+  savingsGoal: {
+    id: "emergency",
+    name: "Emergency fund",
+    targetCents: 15_000_000,
+    currentCents: 9_640_000,
+  },
   budgetCents: 1_000_000,
   notifications: [],
 };
@@ -39,7 +44,10 @@ describe("createHttpFinanceProvider", () => {
   });
 
   it("throws a generic error on 503", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => response(503, { error: "unavailable" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response(503, { error: "unavailable" })),
+    );
 
     await expect(createHttpFinanceProvider().getSnapshot(new Date())).rejects.toThrow(
       "Live data is temporarily unavailable.",
@@ -58,7 +66,10 @@ describe("createHttpFinanceProvider", () => {
   });
 
   it("throws a generic error when the payload fails the wire contract", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => response(200, { source: "demo" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response(200, { source: "demo" })),
+    );
 
     await expect(createHttpFinanceProvider().getSnapshot(new Date())).rejects.toThrow(
       "Live data could not be read.",

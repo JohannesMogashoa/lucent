@@ -30,7 +30,8 @@ export function Savings({ state }: { state: SimulatorState }) {
         {`${formatZarDevice(savings.remainingCents)} to go · ${savings.percent}%${milestone}`}
       </span>
       <span className={styles.meta}>
-        {state.finance.source === "demo" ? "DEMO" : "LIVE"} · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
+        {state.finance.source === "demo" ? "DEMO" : "LIVE"} ·{" "}
+        {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
       </span>
     </div>
   );

@@ -56,21 +56,22 @@ export function ScenarioPanel({
   const connectionStale = isStale(phase);
   const ageStale = !connectionStale && freshness === "stale" && lastUpdatedAt !== null;
   const canRetry = connectionStale || freshness === "stale";
-  const status = mode === "live"
-    ? connectionStale
-      ? phase === "disconnected"
-        ? "Offline"
-        : "Reconnecting"
-      : ageStale
-        ? "Stale"
-        : "Live"
-    : connectionStale
-      ? phase === "disconnected"
-        ? "Offline"
-        : "Reconnecting"
-      : ageStale
-        ? "Stale"
-        : "Simulated";
+  const status =
+    mode === "live"
+      ? connectionStale
+        ? phase === "disconnected"
+          ? "Offline"
+          : "Reconnecting"
+        : ageStale
+          ? "Stale"
+          : "Live"
+      : connectionStale
+        ? phase === "disconnected"
+          ? "Offline"
+          : "Reconnecting"
+        : ageStale
+          ? "Stale"
+          : "Simulated";
 
   const lastUpdated = lastUpdatedAt
     ? `${new Date(lastUpdatedAt).toLocaleTimeString("en-ZA")} · ${freshnessLabelFor(phase, freshness, lastUpdatedAt)}`
@@ -87,11 +88,14 @@ export function ScenarioPanel({
         </div>
         <p className="text-muted mt-1 text-xs">Investec read-only · not a banking action</p>
 
-        <div className="mt-3 flex flex-col gap-1 rounded-lg border border-line bg-paper p-3 text-xs">
-          <p>Accounts, balances and posted transactions come from the configured Investec environment.</p>
+        <div className="border-line bg-paper mt-3 flex flex-col gap-1 rounded-lg border p-3 text-xs">
+          <p>
+            Accounts, balances and posted transactions come from the configured Investec
+            environment.
+          </p>
           <p className="text-muted">
-            Scheduled commitments, the monthly budget and the savings target are local settings,
-            not bank data.
+            Scheduled commitments, the monthly budget and the savings target are local settings, not
+            bank data.
           </p>
         </div>
 

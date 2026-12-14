@@ -13,7 +13,12 @@ const snapshot: FinanceSnapshot = {
   accounts: [{ id: "acc-1", name: "Everyday", kind: "cheque", balanceCents: 1_845_000 }],
   transactions: [],
   commitments: [],
-  savingsGoal: { id: "emergency", name: "Emergency fund", targetCents: 15_000_000, currentCents: 9_640_000 },
+  savingsGoal: {
+    id: "emergency",
+    name: "Emergency fund",
+    targetCents: 15_000_000,
+    currentCents: 9_640_000,
+  },
   budgetCents: 1_000_000,
   notifications: [],
 };

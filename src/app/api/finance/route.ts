@@ -9,9 +9,6 @@ import { readInvestecConfig } from "../../../server/infrastructure/investec/conf
 import { fetchToken, TokenStore } from "../../../server/infrastructure/investec/auth";
 import { parseFinanceSnapshot } from "../../../lib/financeSnapshot";
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
-
 const tokenStore = new TokenStore(() => fetchToken(readInvestecConfig()));
 
 let inFlight: Promise<Response> | null = null;

@@ -51,7 +51,8 @@ export function Notifications({
       )}
       {hiddenCount > 0 ? <span className={styles.meta}>+{hiddenCount} more</span> : null}
       <span className={styles.meta}>
-        {state.finance.source === "demo" ? "DEMO" : "LIVE"} · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
+        {state.finance.source === "demo" ? "DEMO" : "LIVE"} ·{" "}
+        {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
       </span>
     </div>
   );

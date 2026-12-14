@@ -1,11 +1,7 @@
 import "server-only";
 
 export type FinanceProviderErrorCode =
-  | "not_configured"
-  | "authentication_failed"
-  | "rate_limited"
-  | "unavailable"
-  | "invalid_response";
+  "not_configured" | "authentication_failed" | "rate_limited" | "unavailable" | "invalid_response";
 
 /**
  * Typed failure for every Investec provider call. Messages are deliberately

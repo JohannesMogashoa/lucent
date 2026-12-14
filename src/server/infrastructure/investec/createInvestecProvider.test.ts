@@ -82,7 +82,14 @@ const TRANSACTIONS: Record<string, RawTransaction[]> = Object.fromEntries(
   ]),
 );
 
-function installMock(options: { tokenStatus?: number; accounts?: RawAccount[]; balances?: Record<string, number>; transactions?: Record<string, unknown[]> } = {}) {
+function installMock(
+  options: {
+    tokenStatus?: number;
+    accounts?: RawAccount[];
+    balances?: Record<string, number>;
+    transactions?: Record<string, unknown[]>;
+  } = {},
+) {
   const fetchMock = vi.fn(async (url: string) => {
     const parsed = new URL(url);
     if (parsed.pathname.endsWith("/identity/v2/oauth2/token")) {

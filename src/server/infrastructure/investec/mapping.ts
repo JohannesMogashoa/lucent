@@ -151,14 +151,16 @@ export function mapSnapshot(input: MappingInput): FinanceSnapshot {
 
       return {
         id: uniqueId(
-          transaction.uuid.trim() || `tx-${transaction.accountId}-${transaction.postedOrder ?? index}`,
+          transaction.uuid.trim() ||
+            `tx-${transaction.accountId}-${transaction.postedOrder ?? index}`,
           usedIds,
         ),
         accountId: transaction.accountId,
         date: transaction.transactionDate,
         amountCents,
         category: transaction.transactionType?.trim() || "Other",
-        description: transaction.description.trim() || transaction.transactionType?.trim() || "Transaction",
+        description:
+          transaction.description.trim() || transaction.transactionType?.trim() || "Transaction",
       };
     })
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));

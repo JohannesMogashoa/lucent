@@ -62,7 +62,11 @@ function transaction(overrides: Partial<RawTransaction> = {}): RawTransaction {
 function input(overrides: Partial<MappingInput> = {}): MappingInput {
   return {
     accounts: [
-      account({ accountId: "cheque-1", accountName: "Everyday", productName: "Private Bank Account" }),
+      account({
+        accountId: "cheque-1",
+        accountName: "Everyday",
+        productName: "Private Bank Account",
+      }),
       account({ accountId: "savings-1", accountName: "Emergency fund", productName: "PrimeSaver" }),
     ],
     balances: [balance("cheque-1", 18_450), balance("savings-1", 96_400)],
@@ -153,7 +157,12 @@ describe("mapSnapshot", () => {
     const snapshot = mapSnapshot(
       input({
         transactions: [
-          transaction({ uuid: "p1", status: "PENDING", amount: 999, transactionDate: "2026-12-14" }),
+          transaction({
+            uuid: "p1",
+            status: "PENDING",
+            amount: 999,
+            transactionDate: "2026-12-14",
+          }),
         ],
       }),
     );
@@ -213,9 +222,7 @@ describe("mapSnapshot", () => {
       currentCents: 9_640_000,
     });
     expect(snapshot.notifications.length).toBeGreaterThan(0);
-    expect(snapshot.notifications.some((entry) => entry.id === "notification-upcoming")).toBe(
-      true,
-    );
+    expect(snapshot.notifications.some((entry) => entry.id === "notification-upcoming")).toBe(true);
   });
 
   it("sets asOf to the fetch time and source to investec", () => {
@@ -228,10 +235,20 @@ describe("mapSnapshot", () => {
   it("keeps at most the newest 500 transactions per account", () => {
     const many = [
       ...Array.from({ length: 300 }, (_, index) =>
-        transaction({ uuid: `old-${index}`, amount: 10, transactionDate: "2026-12-01", postedOrder: index }),
+        transaction({
+          uuid: `old-${index}`,
+          amount: 10,
+          transactionDate: "2026-12-01",
+          postedOrder: index,
+        }),
       ),
       ...Array.from({ length: 300 }, (_, index) =>
-        transaction({ uuid: `new-${index}`, amount: 20, transactionDate: "2026-12-31", postedOrder: 300 + index }),
+        transaction({
+          uuid: `new-${index}`,
+          amount: 20,
+          transactionDate: "2026-12-31",
+          postedOrder: 300 + index,
+        }),
       ),
     ];
 

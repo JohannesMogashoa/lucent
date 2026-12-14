@@ -96,7 +96,11 @@ describe("TokenStore", () => {
   it("refreshes once the token is inside the refresh skew", async () => {
     const fetchMock = stubFetch({ access_token: "t1", token_type: "Bearer", expires_in: 100 });
     let now = 0;
-    const store = new TokenStore(() => fetchToken(CONFIG), 60_000, () => now);
+    const store = new TokenStore(
+      () => fetchToken(CONFIG),
+      60_000,
+      () => now,
+    );
 
     await store.get();
     now = 50_000; // 50s old, 50s remaining -> inside the 60s skew
@@ -107,7 +111,11 @@ describe("TokenStore", () => {
   it("keeps using a token well before expiry", async () => {
     const fetchMock = stubFetch({ access_token: "t1", token_type: "Bearer", expires_in: 1800 });
     let now = 0;
-    const store = new TokenStore(() => fetchToken(CONFIG), 60_000, () => now);
+    const store = new TokenStore(
+      () => fetchToken(CONFIG),
+      60_000,
+      () => now,
+    );
 
     await store.get();
     now = 1_000_000;

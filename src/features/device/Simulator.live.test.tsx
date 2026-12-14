@@ -116,7 +116,10 @@ describe("Simulator live mode", () => {
       ...liveSnapshot,
       asOf: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
     };
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(stale)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(stale)),
+    );
 
     render(<Simulator mode="live" bootMs={0} staleAfterMs={60_000} />);
     await screen.findByTestId("screen-overview");
@@ -126,7 +129,10 @@ describe("Simulator live mode", () => {
   });
 
   it("does not allow demo presets to change live data", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(liveSnapshot)));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(liveSnapshot)),
+    );
 
     render(<Simulator mode="live" bootMs={0} />);
     await screen.findByTestId("screen-overview");

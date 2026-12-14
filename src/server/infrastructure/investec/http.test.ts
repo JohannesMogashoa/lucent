@@ -29,7 +29,10 @@ describe("requestJson", () => {
   });
 
   it("maps 401 to authentication_failed", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(401, { error: "invalid_token" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(401, { error: "invalid_token" })),
+    );
 
     await expect(requestJson("https://example.test/x", {}, 1000)).rejects.toMatchObject({
       name: "FinanceProviderError",
@@ -38,7 +41,10 @@ describe("requestJson", () => {
   });
 
   it("maps 403 to authentication_failed", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(403, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(403, {})),
+    );
 
     await expect(requestJson("https://example.test/x", {}, 1000)).rejects.toMatchObject({
       code: "authentication_failed",
@@ -46,7 +52,10 @@ describe("requestJson", () => {
   });
 
   it("maps 429 to rate_limited and exposes Retry-After in seconds", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(429, {}, { "Retry-After": "7" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(429, {}, { "Retry-After": "7" })),
+    );
 
     await expect(requestJson("https://example.test/x", {}, 1000)).rejects.toMatchObject({
       code: "rate_limited",
@@ -55,7 +64,10 @@ describe("requestJson", () => {
   });
 
   it("caps Retry-After at 60 seconds", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(429, {}, { "Retry-After": "120" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(429, {}, { "Retry-After": "120" })),
+    );
 
     await expect(requestJson("https://example.test/x", {}, 1000)).rejects.toMatchObject({
       code: "rate_limited",
@@ -145,7 +157,10 @@ describe("requestJson", () => {
   });
 
   it("does not include the URL in the error message", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(500, {})));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jsonResponse(500, {})),
+    );
 
     await expect(requestJson("https://example.test/secret?token=abc", {}, 1000)).rejects.toSatisfy(
       (error: unknown) => !(error as Error).message.includes("secret"),

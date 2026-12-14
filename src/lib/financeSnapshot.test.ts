@@ -83,7 +83,10 @@ describe("financeSnapshotSchema", () => {
     const account = validSnapshot().accounts[0]!;
     const snapshot: FinanceSnapshotWire = {
       ...validSnapshot(),
-      accounts: [...validSnapshot().accounts, { ...account, currency: "ZAR" } as FinanceSnapshotWire["accounts"][number]],
+      accounts: [
+        ...validSnapshot().accounts,
+        { ...account, currency: "ZAR" } as FinanceSnapshotWire["accounts"][number],
+      ],
     };
 
     expect(() => parseFinanceSnapshot(snapshot)).toThrow();

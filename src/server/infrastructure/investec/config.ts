@@ -43,10 +43,7 @@ export function readInvestecConfig(
 ): InvestecConfig {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
-    throw new FinanceProviderError(
-      "not_configured",
-      "Investec integration is not configured.",
-    );
+    throw new FinanceProviderError("not_configured", "Investec integration is not configured.");
   }
 
   const environment = parsed.data.INVESTEC_ENVIRONMENT;
