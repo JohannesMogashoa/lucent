@@ -21,15 +21,13 @@ describe("localCommitments", () => {
   });
 
   it("keeps the demo amounts", () => {
-    const amounts = localCommitments(NOW).map((commitment) => commitment.amountCents);
-
-    expect(amounts).toEqual([165_000, 62_000, 84_000, 1_250_000]);
+    expect(localCommitments(NOW).map((commitment) => commitment.amountCents)).toEqual([
+      165_000, 62_000, 84_000, 1_250_000,
+    ]);
   });
 
   it("places each bill relative to the supplied date", () => {
-    const commitments = localCommitments(NOW);
-
-    expect(commitments.map((commitment) => commitment.dueDate)).toEqual([
+    expect(localCommitments(NOW).map((commitment) => commitment.dueDate)).toEqual([
       isoDate(2),
       isoDate(7),
       isoDate(15),
@@ -42,12 +40,7 @@ describe("localCommitments", () => {
 
     expect(new Set(commitments.map((commitment) => commitment.id)).size).toBe(4);
     for (const commitment of commitments) {
-      expect(Object.keys(commitment).sort()).toEqual([
-        "amountCents",
-        "dueDate",
-        "id",
-        "label",
-      ]);
+      expect(Object.keys(commitment).sort()).toEqual(["amountCents", "dueDate", "id", "label"]);
     }
   });
 
