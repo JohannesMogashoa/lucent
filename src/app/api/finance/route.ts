@@ -132,9 +132,7 @@ export async function GET(request: Request): Promise<Response> {
         commitments: localCommitments(new Date()),
       });
       const resolved = getSettings(access.principal.operatorId, fallback);
-      return await buildResponse(
-        createInvestecProvider(config, tokenStore, resolved.settings),
-      );
+      return await buildResponse(createInvestecProvider(config, tokenStore, resolved.settings));
     } catch (error) {
       if (error instanceof SettingsStorageError) {
         auditEvent("finance_access", { outcome: "failure", status: 503 });

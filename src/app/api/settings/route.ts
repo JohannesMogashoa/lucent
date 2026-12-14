@@ -3,7 +3,11 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { effectiveLocalSettings, localSettingsSchema, type LocalSettings } from "../../../server/domain/settings";
+import {
+  effectiveLocalSettings,
+  localSettingsSchema,
+  type LocalSettings,
+} from "../../../server/domain/settings";
 import { auditEvent } from "../../../server/lib/audit";
 import { resolveLiveSession } from "../../../server/lib/liveSession";
 import { getSettings, saveSettings, SettingsStorageError } from "../../../server/lib/settingsStore";
@@ -51,11 +55,9 @@ function defaultSettings(now: Date): LocalSettings {
   });
 }
 
-async function operator(request: Request):
-  Promise<
-    | { operatorId: string }
-    | { response: Response }
-  > {
+async function operator(
+  request: Request,
+): Promise<{ operatorId: string } | { response: Response }> {
   const access = resolveLiveSession(request);
   if (access.status === "unauthorized") return { response: unauthorized() };
   if (access.status === "not_configured") return { response: notConfigured() };
@@ -118,10 +120,7 @@ export async function PUT(request: Request): Promise<Response> {
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
     auditEvent("settings_update", { outcome: "failure", status: 400 });
-    return json(
-      { error: { code: "invalid_settings", message: "The settings are invalid." } },
-      400,
-    );
+    return json({ error: { code: "invalid_settings", message: "The settings are invalid." } }, 400);
   }
 
   try {

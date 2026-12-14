@@ -1,7 +1,11 @@
 import "server-only";
 
 import type { LocalSettings } from "../domain/settings";
-import { deserialiseLocalSettings, parseLocalSettings, serialiseLocalSettings } from "../domain/settings";
+import {
+  deserialiseLocalSettings,
+  parseLocalSettings,
+  serialiseLocalSettings,
+} from "../domain/settings";
 import { getSettingsJson, saveSettingsJson } from "./db";
 
 export class SettingsStorageError extends Error {
@@ -22,10 +26,7 @@ export interface ResolvedSettings {
  * because falling back could change the user's budget or commitments behind
  * their back.
  */
-export function getSettings(
-  operatorId: string,
-  fallback: LocalSettings,
-): ResolvedSettings {
+export function getSettings(operatorId: string, fallback: LocalSettings): ResolvedSettings {
   const raw = getSettingsJson(operatorId);
   if (raw === null) return { settings: fallback, isDefault: true };
 

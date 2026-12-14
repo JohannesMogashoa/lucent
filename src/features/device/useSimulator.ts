@@ -170,12 +170,14 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
       if (event.type === "ALERT_ACKNOWLEDGED") {
         const next = new Set(acknowledgedIds.current).add(event.notificationId);
         if (live) {
-          void saveServerAcknowledgedIds([...next]).then((serverIds) => {
-            acknowledgedIds.current = new Set(serverIds);
-          }).catch(() => {
-            // Keep the optimistic local acknowledgement; a later refresh
-            // re-reads the server and restores the alert if the save failed.
-          });
+          void saveServerAcknowledgedIds([...next])
+            .then((serverIds) => {
+              acknowledgedIds.current = new Set(serverIds);
+            })
+            .catch(() => {
+              // Keep the optimistic local acknowledgement; a later refresh
+              // re-reads the server and restores the alert if the save failed.
+            });
         } else {
           acknowledgedIds.current = next;
           saveAcknowledgedIds(next);
@@ -202,7 +204,7 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
       let ids = acknowledgedIds.current;
       if (live) {
         try {
-          ids = new Set([...ids, ...await fetchServerAcknowledgedIds()]);
+          ids = new Set([...ids, ...(await fetchServerAcknowledgedIds())]);
         } catch {
           // Keep the last known set; the financial snapshot still refreshes.
         }

@@ -3,10 +3,7 @@ import { POST as login } from "../../app/api/live/login/route";
 import { GET as session } from "../../app/api/live/session/route";
 import { POST as logout } from "../../app/api/live/logout/route";
 import { createSession, __resetDatabaseForTests } from "../lib/db";
-import {
-  LIVE_SESSION_COOKIE,
-  createSessionCookieValue,
-} from "../lib/session";
+import { LIVE_SESSION_COOKIE, createSessionCookieValue } from "../lib/session";
 
 const ACCESS_TOKEN = "a".repeat(48);
 const SESSION_SECRET = "b".repeat(48);
@@ -191,7 +188,9 @@ describe("GET /api/live/session", () => {
       expiresAt: now - 1,
       now: now - 1000,
     });
-    const response = await session(sessionRequest(createSessionCookieValue(SESSION_SECRET, SESSION_ID, now)));
+    const response = await session(
+      sessionRequest(createSessionCookieValue(SESSION_SECRET, SESSION_ID, now)),
+    );
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ authenticated: false });

@@ -53,9 +53,7 @@ function mockFetch(
         settings: {
           budgetCents: 1_000_000,
           savingsTargetCents: 15_000_000,
-          commitments: [
-            { id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" },
-          ],
+          commitments: [{ id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" }],
         },
         isDefault: true,
       });
@@ -173,17 +171,14 @@ describe("LiveAccessGate", () => {
     const putCall = vi
       .mocked(fetch)
       .mock.calls.find(
-        ([input, init]) =>
-          init?.method === "PUT" && String(input).includes("/api/settings"),
+        ([input, init]) => init?.method === "PUT" && String(input).includes("/api/settings"),
       );
     expect(putCall).toBeDefined();
     expect(JSON.parse(putCall![1]!.body as string)).toEqual({
       settings: {
         budgetCents: 1_250_000,
         savingsTargetCents: 15_000_000,
-        commitments: [
-          { id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" },
-        ],
+        commitments: [{ id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" }],
       },
     });
 

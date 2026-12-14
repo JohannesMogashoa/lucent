@@ -20,7 +20,12 @@ function insertSession(sessionId: string, operatorId: string, now = Date.now()):
 function request(
   method: "GET" | "POST",
   body?: unknown,
-  options: { headers?: Record<string, string>; rawBody?: string; sessionId?: string; operatorId?: string } = {},
+  options: {
+    headers?: Record<string, string>;
+    rawBody?: string;
+    sessionId?: string;
+    operatorId?: string;
+  } = {},
 ): Request {
   const sid = options.sessionId ?? DEFAULT_SESSION;
   const token = createSessionCookieValue(SESSION_SECRET, sid, Date.now());
@@ -34,9 +39,7 @@ function request(
       ...(method === "POST" ? { "content-type": "application/json" } : {}),
       ...(options.headers ?? {}),
     },
-    body:
-      options.rawBody ??
-      (body === undefined ? undefined : JSON.stringify(body)),
+    body: options.rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
 }
 
@@ -68,9 +71,7 @@ describe("GET /api/acknowledgements", () => {
   });
 
   it("isolates acknowledgements per operator", async () => {
-    await POST(
-      request("POST", { notificationIds: ["default-only"] }, { operatorId: "default" }),
-    );
+    await POST(request("POST", { notificationIds: ["default-only"] }, { operatorId: "default" }));
     const otherResponse = await POST(
       request("POST", { notificationIds: ["other-only"] }, { sessionId: OTHER_SESSION }),
     );
@@ -182,9 +183,13 @@ describe("POST /api/acknowledgements", () => {
 
   it("rejects a non-JSON content type", async () => {
     const response = await POST(
-      request("POST", { notificationIds: ["low-balance"] }, {
-        headers: { "content-type": "text/plain" },
-      }),
+      request(
+        "POST",
+        { notificationIds: ["low-balance"] },
+        {
+          headers: { "content-type": "text/plain" },
+        },
+      ),
     );
 
     expect(response.status).toBe(415);

@@ -127,13 +127,10 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const cookie = buildSessionCookie(
-    createSessionCookieValue(config.sessionSecret, sid, now),
-    {
-      secure: process.env.NODE_ENV === "production",
-      maxAgeSec: LIVE_SESSION_TTL_MS / 1000,
-    },
-  );
+  const cookie = buildSessionCookie(createSessionCookieValue(config.sessionSecret, sid, now), {
+    secure: process.env.NODE_ENV === "production",
+    maxAgeSec: LIVE_SESSION_TTL_MS / 1000,
+  });
 
   const response = json({ authenticated: true }, 200);
   response.headers.append("Set-Cookie", cookie);

@@ -3,12 +3,7 @@ import "server-only";
 import { pruneAuditEvents, recordAuditEvent } from "./db";
 
 export type AuditOutcome =
-  | "success"
-  | "failure"
-  | "rate_limited"
-  | "unauthorized"
-  | "not_configured"
-  | "unavailable";
+  "success" | "failure" | "rate_limited" | "unauthorized" | "not_configured" | "unavailable";
 
 const DEFAULT_AUDIT_RETENTION_DAYS = 30;
 

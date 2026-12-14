@@ -10,7 +10,11 @@ export async function GET(request: Request): Promise<Response> {
   const authenticated = access.status === "authenticated";
 
   auditEvent("live_session", {
-    outcome: authenticated ? "success" : access.status === "not_configured" ? "not_configured" : "unauthorized",
+    outcome: authenticated
+      ? "success"
+      : access.status === "not_configured"
+        ? "not_configured"
+        : "unauthorized",
     status: authenticated ? 200 : access.status === "not_configured" ? 503 : 401,
   });
 

@@ -122,7 +122,9 @@ export function addAcknowledgement(operatorId: string, notificationId: string, n
 
 export function listAcknowledged(operatorId: string): string[] {
   const rows = getDb()
-    .prepare("SELECT notification_id FROM acknowledgements WHERE operator_id = ? ORDER BY notification_id")
+    .prepare(
+      "SELECT notification_id FROM acknowledgements WHERE operator_id = ? ORDER BY notification_id",
+    )
     .all(operatorId) as { notification_id: string }[];
   return rows.map((row) => row.notification_id);
 }
@@ -140,14 +142,7 @@ export function recordAuditEvent(input: {
       `INSERT INTO audit_events (timestamp, event, outcome, status, duration_ms, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
     )
-    .run(
-      input.timestamp,
-      input.event,
-      input.outcome,
-      input.status,
-      input.durationMs,
-      input.now,
-    );
+    .run(input.timestamp, input.event, input.outcome, input.status, input.durationMs, input.now);
 }
 
 export function pruneAuditEvents(retentionDays: number, now: number): void {

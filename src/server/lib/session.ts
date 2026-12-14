@@ -15,11 +15,7 @@ function sign(body: string, secret: string): string {
 }
 
 /** Creates an opaque, HMAC-signed session cookie value carrying a session id. */
-export function createSessionCookieValue(
-  secret: string,
-  sid: string,
-  now = Date.now(),
-): string {
+export function createSessionCookieValue(secret: string, sid: string, now = Date.now()): string {
   const body = Buffer.from(
     JSON.stringify({ sid, exp: now + LIVE_SESSION_TTL_MS } satisfies SessionPayload),
   ).toString("base64url");

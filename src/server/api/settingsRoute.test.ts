@@ -20,9 +20,7 @@ const config = {
 const customSettings = {
   budgetCents: 1_250_000,
   savingsTargetCents: 20_000_000,
-  commitments: [
-    { id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" },
-  ],
+  commitments: [{ id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" }],
 };
 
 function sessionToken(): string {
@@ -42,9 +40,7 @@ function request(
       cookie: `${LIVE_SESSION_COOKIE}=${sessionToken()}`,
       ...options.headers,
     },
-    body:
-      options.rawBody ??
-      (body === undefined ? undefined : JSON.stringify(body)),
+    body: options.rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
   });
 }
 
@@ -87,7 +83,11 @@ describe("GET /api/settings", () => {
 
   it("returns stored settings after an update", async () => {
     const put = await PUT(
-      request("PUT", { settings: customSettings }, { headers: { "content-type": "application/json" } }),
+      request(
+        "PUT",
+        { settings: customSettings },
+        { headers: { "content-type": "application/json" } },
+      ),
     );
     expect(put.status).toBe(200);
 
@@ -134,7 +134,11 @@ describe("GET /api/settings", () => {
 describe("PUT /api/settings", () => {
   it("accepts valid settings and stores them", async () => {
     const response = await PUT(
-      request("PUT", { settings: customSettings }, { headers: { "content-type": "application/json" } }),
+      request(
+        "PUT",
+        { settings: customSettings },
+        { headers: { "content-type": "application/json" } },
+      ),
     );
 
     expect(response.status).toBe(200);
@@ -143,9 +147,13 @@ describe("PUT /api/settings", () => {
 
   it("rejects a zero budget and leaves defaults intact", async () => {
     const response = await PUT(
-      request("PUT", { settings: { ...customSettings, budgetCents: 0 } }, {
-        headers: { "content-type": "application/json" },
-      }),
+      request(
+        "PUT",
+        { settings: { ...customSettings, budgetCents: 0 } },
+        {
+          headers: { "content-type": "application/json" },
+        },
+      ),
     );
 
     expect(response.status).toBe(400);
@@ -184,9 +192,7 @@ describe("PUT /api/settings", () => {
         {
           settings: {
             ...customSettings,
-            commitments: [
-              { ...customSettings.commitments[0], dueDate: "2026-02-30" },
-            ],
+            commitments: [{ ...customSettings.commitments[0], dueDate: "2026-02-30" }],
           },
         },
         { headers: { "content-type": "application/json" } },
@@ -210,9 +216,13 @@ describe("PUT /api/settings", () => {
 
   it("rejects a non-JSON content type", async () => {
     const response = await PUT(
-      request("PUT", { settings: customSettings }, {
-        headers: { "content-type": "text/plain" },
-      }),
+      request(
+        "PUT",
+        { settings: customSettings },
+        {
+          headers: { "content-type": "text/plain" },
+        },
+      ),
     );
 
     expect(response.status).toBe(415);

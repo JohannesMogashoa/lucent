@@ -50,13 +50,25 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+function liveFetch(financeResponses: Array<Response | Error> = []) {
+  let financeIndex = 0;
+  return vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).endsWith("/api/acknowledgements")) {
+      return jsonResponse({ notificationIds: [] });
+    }
+    const next = financeResponses[financeIndex++] ?? jsonResponse(liveSnapshot);
+    if (next instanceof Error) throw next;
+    return next;
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("Simulator live mode", () => {
   it("boots from /api/finance, renders LIVE and hides all demo controls", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse(liveSnapshot));
+    const fetchMock = liveFetch();
     vi.stubGlobal("fetch", fetchMock);
 
     render(<Simulator mode="live" bootMs={0} />);
@@ -92,10 +104,7 @@ describe("Simulator live mode", () => {
   });
 
   it("refreshes with the main button and keeps last-known data when it fails", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(liveSnapshot))
-      .mockRejectedValueOnce(new Error("network down"));
+    const fetchMock = liveFetch([jsonResponse(liveSnapshot), new Error("network down")]);
     vi.stubGlobal("fetch", fetchMock);
 
     render(<Simulator mode="live" bootMs={0} />);
@@ -109,11 +118,11 @@ describe("Simulator live mode", () => {
   });
 
   it("recovers after a failed refresh when the next request succeeds", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse(liveSnapshot))
-      .mockRejectedValueOnce(new Error("network down"))
-      .mockResolvedValueOnce(jsonResponse({ ...liveSnapshot, asOf: new Date().toISOString() }));
+    const fetchMock = liveFetch([
+      jsonResponse(liveSnapshot),
+      new Error("network down"),
+      jsonResponse({ ...liveSnapshot, asOf: new Date().toISOString() }),
+    ]);
     vi.stubGlobal("fetch", fetchMock);
 
     render(<Simulator mode="live" bootMs={0} />);
@@ -133,10 +142,7 @@ describe("Simulator live mode", () => {
       ...liveSnapshot,
       asOf: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
     };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => jsonResponse(stale)),
-    );
+    vi.stubGlobal("fetch", liveFetch([jsonResponse(stale)]));
 
     render(<Simulator mode="live" bootMs={0} staleAfterMs={60_000} />);
     await screen.findByTestId("screen-overview");
@@ -146,10 +152,7 @@ describe("Simulator live mode", () => {
   });
 
   it("does not allow demo presets to change live data", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => jsonResponse(liveSnapshot)),
-    );
+    vi.stubGlobal("fetch", liveFetch());
 
     render(<Simulator mode="live" bootMs={0} />);
     await screen.findByTestId("screen-overview");

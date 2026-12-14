@@ -13,7 +13,7 @@ function jsonResponse(body: unknown): Response {
 }
 
 function snapshotWithAlert(): FinanceSnapshot {
-  const base = createDemoSnapshot(new Date(), "low-balance");
+  const base = createDemoSnapshot(new Date(), "critical");
   const alert =
     base.notifications.find((notification) => notification.severity === "critical") ??
     base.notifications[0];
@@ -36,14 +36,15 @@ describe("useSimulator live acknowledgements", () => {
     const provider: FinanceProvider = {
       getSnapshot: vi.fn(async () => snapshot),
     };
-    const { result } = renderHook(() =>
-      useSimulator({ live: true, provider, bootMs: 0 }),
-    );
+    const { result } = renderHook(() => useSimulator({ live: true, provider, bootMs: 0 }));
 
-    await waitFor(() => expect(result.current.state.device.phase).toBe("ready"));
+    await waitFor(() =>
+      expect(result.current.state.finance.notifications.some((item) => item.id === alert.id)).toBe(
+        true,
+      ),
+    );
     expect(
-      result.current.state.finance.notifications.find((item) => item.id === alert.id)
-        ?.acknowledged,
+      result.current.state.finance.notifications.find((item) => item.id === alert.id)?.acknowledged,
     ).toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/acknowledgements",
@@ -66,20 +67,21 @@ describe("useSimulator live acknowledgements", () => {
         }
         return jsonResponse({ notificationIds: [...acknowledged] });
       }
-      return jsonResponse({}, 404);
+      return jsonResponse({});
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const getSnapshot = vi.fn(async () => snapshot);
     const provider: FinanceProvider = { getSnapshot };
-    const { result } = renderHook(() =>
-      useSimulator({ live: true, provider, bootMs: 0 }),
-    );
+    const { result } = renderHook(() => useSimulator({ live: true, provider, bootMs: 0 }));
 
-    await waitFor(() => expect(result.current.state.device.phase).toBe("ready"));
+    await waitFor(() =>
+      expect(result.current.state.finance.notifications.some((item) => item.id === alert.id)).toBe(
+        true,
+      ),
+    );
     expect(
-      result.current.state.finance.notifications.find((item) => item.id === alert.id)
-        ?.acknowledged,
+      result.current.state.finance.notifications.find((item) => item.id === alert.id)?.acknowledged,
     ).toBe(false);
 
     act(() => {
@@ -100,8 +102,7 @@ describe("useSimulator live acknowledgements", () => {
     result.current.refresh();
     await waitFor(() => expect(getSnapshot).toHaveBeenCalledTimes(2));
     expect(
-      result.current.state.finance.notifications.find((item) => item.id === alert.id)
-        ?.acknowledged,
+      result.current.state.finance.notifications.find((item) => item.id === alert.id)?.acknowledged,
     ).toBe(true);
   });
 });

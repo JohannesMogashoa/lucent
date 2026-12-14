@@ -26,9 +26,13 @@ export const localSettingsSchema = z
     commitments: z.array(commitmentSchema).max(50),
   })
   .strict()
-  .refine((settings) => new Set(settings.commitments.map((item) => item.id)).size === settings.commitments.length, {
-    message: "Commitment IDs must be unique.",
-  });
+  .refine(
+    (settings) =>
+      new Set(settings.commitments.map((item) => item.id)).size === settings.commitments.length,
+    {
+      message: "Commitment IDs must be unique.",
+    },
+  );
 
 export type LocalSettings = z.infer<typeof localSettingsSchema>;
 

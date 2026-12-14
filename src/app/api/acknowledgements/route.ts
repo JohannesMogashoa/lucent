@@ -43,8 +43,9 @@ function sameOrigin(request: Request): boolean {
   }
 }
 
-async function operator(request: Request):
-  Promise<{ operatorId: string } | { response: Response }> {
+async function operator(
+  request: Request,
+): Promise<{ operatorId: string } | { response: Response }> {
   const access = resolveLiveSession(request);
   if (access.status === "unauthorized") return { response: unauthorized() };
   if (access.status === "not_configured") return { response: notConfigured() };

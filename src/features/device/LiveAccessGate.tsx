@@ -45,8 +45,7 @@ function randToCents(value: string): number {
 }
 
 function newId(prefix: string): string {
-  const random =
-    globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+  const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
   return `${prefix}-${random}`;
 }
 
@@ -239,11 +238,7 @@ export function LiveAccessGate() {
     setDraft((current) => (current ? { ...current, ...patch } : current));
   }
 
-  function updateCommitment(
-    index: number,
-    field: "label" | "amount" | "dueDate",
-    value: string,
-  ) {
+  function updateCommitment(index: number, field: "label" | "amount" | "dueDate", value: string) {
     setDraft((current) => {
       if (!current) return current;
       const commitments = current.commitments.map((item, itemIndex) =>
@@ -483,7 +478,7 @@ export function LiveAccessGate() {
                   >
                     {saving ? "Saving…" : "Save settings"}
                   </button>
-                  {loadingSettings ? <span className="text-sm text-muted">Loading…</span> : null}
+                  {loadingSettings ? <span className="text-muted text-sm">Loading…</span> : null}
                 </div>
               </form>
             ) : (

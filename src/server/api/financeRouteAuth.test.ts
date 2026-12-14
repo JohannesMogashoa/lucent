@@ -131,20 +131,14 @@ describe("GET /api/finance live session", () => {
     const settings = {
       budgetCents: 2_000_000,
       savingsTargetCents: 20_000_000,
-      commitments: [
-        { id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" },
-      ],
+      commitments: [{ id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" }],
     };
     saveSettings("default", settings, Date.now());
 
     const response = await GET(authenticatedRequest());
 
     expect(response.status).toBe(200);
-    expect(createInvestecProvider).toHaveBeenCalledWith(
-      config,
-      expect.any(Object),
-      settings,
-    );
+    expect(createInvestecProvider).toHaveBeenCalledWith(config, expect.any(Object), settings);
   });
 
   it("does not log account IDs or secrets for an authorized access", async () => {

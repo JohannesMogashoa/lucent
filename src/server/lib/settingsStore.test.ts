@@ -13,9 +13,7 @@ const NOW = 1_700_000_000_000;
 const fallback = effectiveLocalSettings({
   budgetCents: 1_000_000,
   savingsTargetCents: 15_000_000,
-  commitments: [
-    { id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" },
-  ],
+  commitments: [{ id: "rent", label: "Rent", amountCents: 500_000, dueDate: "2026-12-01" }],
 });
 
 beforeEach(() => {
@@ -37,10 +35,7 @@ describe("local settings validation", () => {
     expect(() =>
       parseLocalSettings({
         ...fallback,
-        commitments: [
-          fallback.commitments[0],
-          { ...fallback.commitments[0], label: "Duplicate" },
-        ],
+        commitments: [fallback.commitments[0], { ...fallback.commitments[0], label: "Duplicate" }],
       }),
     ).toThrow();
   });
