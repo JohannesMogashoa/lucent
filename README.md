@@ -123,9 +123,11 @@ known screen.
 Live mode is opt-in at deployment level and is never the default. Set
 `INVESTEC_ENVIRONMENT=sandbox` or `production` plus the server-side credentials
 (`INVESTEC_CLIENT_ID`, `INVESTEC_CLIENT_SECRET`, `INVESTEC_API_KEY`) from the deployment secret
-store; leave `INVESTEC_ENVIRONMENT` empty to stay on demo data. The app is a server component that
-reads the flag at request time (`export const dynamic = "force-dynamic"`), so changing it does not
-require a rebuild.
+store; leave `INVESTEC_ENVIRONMENT` empty to stay on demo data. The page is a server
+component that resolves the flag at build time. Next 16 Cache Components rejects
+`export const dynamic = "force-dynamic"` in this project, so `/` is prerendered:
+switching to live requires a rebuild/promotion (the documented deploy step), not
+just an env edit on a running server.
 
 - `GET /api/finance` is dynamic, uncached (`Cache-Control: no-store`) and returns the validated
   `FinanceSnapshot` JSON with `source: "investec"`. The browser client
@@ -239,6 +241,8 @@ dependency; the hook injects a `FinanceProvider` so component tests can use a de
   the seven-scenario matrix, explicit freshness and reconnect. Complete.
 - M4 — Investec integration: server-side 2-legged provider, mapping, errors, safe refresh,
   opt-in live mode and `/api/finance`. Complete (production smoke pending).
+- Live mode is resolved at build time (`/` is prerendered), so switching to live requires a
+  rebuild/promotion rather than a runtime environment edit.
 - M5 — demo and submission readiness: E2E, docs, architecture/parts list, demo video.
 
 Later: desktop overlay (Electron is likely) and optional hardware/Wokwi simulation.
