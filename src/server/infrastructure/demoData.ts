@@ -278,6 +278,7 @@ export function createDemoSnapshot(
 
   return {
     asOf: now.toISOString(),
+    source: "demo",
     accounts: [
       {
         id: "cheque",

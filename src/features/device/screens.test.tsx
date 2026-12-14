@@ -35,6 +35,7 @@ function chequeBalance(snapshot: FinanceSnapshot): number {
 function snapshotWithSpent(spentCents: number): FinanceSnapshot {
   return {
     asOf: FIXED_NOW.toISOString(),
+    source: "demo",
     accounts: [
       { id: "cheque", name: "Everyday", kind: "cheque", balanceCents: 1_845_000 },
       { id: "savings", name: "Emergency fund", kind: "savings", balanceCents: 9_640_000 },

@@ -13,6 +13,7 @@ function snapshot(
 ): FinanceSnapshot {
   return {
     asOf: new Date(2026, 11, 13, 12, 0, 0).toISOString(),
+    source: "demo",
     accounts: [
       { id: "cheque", name: "Everyday", kind: "cheque", balanceCents },
       { id: "savings", name: "Savings", kind: "savings", balanceCents: 9_640_000 },

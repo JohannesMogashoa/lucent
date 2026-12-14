@@ -45,9 +45,13 @@ export interface Notification {
   acknowledged: boolean;
 }
 
+export type FinanceSource = "demo" | "investec";
+
 export interface FinanceSnapshot {
   /** ISO 8601 timestamp for the snapshot. */
   asOf: string;
+  /** Provenance of the data; screens and the header badge render it rather than trusting a prop. */
+  source: FinanceSource;
   accounts: Account[];
   transactions: Transaction[];
   commitments: Commitment[];

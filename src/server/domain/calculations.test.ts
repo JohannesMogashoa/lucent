@@ -18,6 +18,7 @@ function tx(id: string, date: string, amountCents: number, category = "Groceries
 function snapshot(overrides: Partial<FinanceSnapshot> = {}): FinanceSnapshot {
   return {
     asOf: now.toISOString(),
+    source: "demo",
     accounts: [
       { id: "cheque", name: "Everyday", kind: "cheque", balanceCents: 1_845_000 },
       { id: "savings", name: "Emergency fund", kind: "savings", balanceCents: 9_640_000 },
