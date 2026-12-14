@@ -56,6 +56,7 @@ const balanceResponseSchema = z.object({
 
 const transactionsResponseSchema = z.object({
   data: z.strictObject({ transactions: z.array(rawTransactionSchema) }),
+  meta: z.object({ totalPages: z.number().int().nonnegative() }).optional(),
 });
 
 export type RawAccount = z.infer<typeof rawAccountSchema>;
@@ -71,5 +72,18 @@ export function parseBalanceResponse(value: unknown): RawBalance {
 }
 
 export function parseTransactionsResponse(value: unknown): RawTransaction[] {
-  return transactionsResponseSchema.parse(value).data.transactions;
+  return parseTransactionsPage(value).transactions;
+}
+
+export interface TransactionsPage {
+  transactions: RawTransaction[];
+  totalPages: number;
+}
+
+export function parseTransactionsPage(value: unknown): TransactionsPage {
+  const parsed = transactionsResponseSchema.parse(value);
+  return {
+    transactions: parsed.data.transactions,
+    totalPages: parsed.meta?.totalPages ?? 1,
+  };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseFinanceSnapshot } from "../../../lib/financeSnapshot";
 import { decimalToCents, mapSnapshot, type MappingInput } from "./mapping";
 import {
   parseAccountsResponse,
@@ -232,7 +233,11 @@ describe("mapSnapshot", () => {
     expect(snapshot.source).toBe("investec");
   });
 
-  it("keeps at most the newest 500 transactions per account", () => {
+  it("produces a snapshot that satisfies the wire contract", () => {
+    expect(() => parseFinanceSnapshot(mapSnapshot(input()))).not.toThrow();
+  });
+
+  it("fails closed when one account returns more than 500 posted transactions", () => {
     const many = [
       ...Array.from({ length: 300 }, (_, index) =>
         transaction({
@@ -252,12 +257,7 @@ describe("mapSnapshot", () => {
       ),
     ];
 
-    const snapshot = mapSnapshot(input({ transactions: many }));
-
-    expect(snapshot.transactions).toHaveLength(500);
-    expect(snapshot.transactions.filter((entry) => entry.date === "2026-12-31")).toHaveLength(300);
-    expect(snapshot.transactions.filter((entry) => entry.date === "2026-12-01")).toHaveLength(200);
-    expect(snapshot.transactions[0]?.date).toBe("2026-12-01");
-    expect(snapshot.transactions.at(-1)?.date).toBe("2026-12-31");
+    expect(() => mapSnapshot(input({ transactions: many }))).toThrow(FinanceProviderError);
+    expect(() => mapSnapshot(input({ transactions: many }))).toThrow(/500/);
   });
 });

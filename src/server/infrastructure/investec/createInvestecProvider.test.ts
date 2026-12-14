@@ -171,6 +171,44 @@ describe("createInvestecProvider", () => {
     });
   });
 
+  it("fails closed when the transaction endpoint reports multiple pages", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const parsed = new URL(url);
+      if (parsed.pathname.endsWith("/identity/v2/oauth2/token")) {
+        return jsonResponse(200, {
+          access_token: "t",
+          token_type: "Bearer",
+          expires_in: 1800,
+        });
+      }
+      if (parsed.pathname.endsWith("/za/pb/v1/accounts")) {
+        return jsonResponse(200, { data: { accounts: ACCOUNTS } });
+      }
+      const match = parsed.pathname.match(
+        /\/za\/pb\/v1\/accounts\/([^/]+)\/(balance|transactions)$/,
+      );
+      if (!match) return jsonResponse(404, { error: "not found" });
+
+      const accountId = decodeURIComponent(match[1]!);
+      if (match[2] === "balance") {
+        return jsonResponse(200, {
+          data: { accountId, currentBalance: 0, availableBalance: 0, currency: "ZAR" },
+        });
+      }
+      return jsonResponse(200, {
+        data: { transactions: TRANSACTIONS[accountId] ?? [] },
+        meta: { totalPages: 2 },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const provider = createInvestecProvider(CONFIG);
+    await expect(provider.getSnapshot(new Date())).rejects.toMatchObject({
+      code: "invalid_response",
+      message: expect.stringContaining("multiple pages"),
+    });
+  });
+
   it("reuses the token for concurrent calls", async () => {
     const fetchMock = installMock();
     const provider = createInvestecProvider(CONFIG);

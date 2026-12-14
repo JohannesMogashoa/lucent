@@ -7,7 +7,7 @@ import { TokenStore, fetchToken } from "./auth";
 import { requestJson } from "./http";
 import { mapSnapshot } from "./mapping";
 import { localCommitments } from "./commitments";
-import { parseAccountsResponse, parseBalanceResponse, parseTransactionsResponse } from "./types";
+import { parseAccountsResponse, parseBalanceResponse, parseTransactionsPage } from "./types";
 import { FinanceProviderError } from "./errors";
 
 const MAX_ACCOUNTS = 20;
@@ -75,17 +75,30 @@ export function createInvestecProvider(
 
       const details = await mapWithConcurrency(accounts, MAX_CONCURRENCY, async (account) => {
         const accountPath = `${TRANSACTIONS_PATH}/${encodeURIComponent(account.accountId)}`;
+        const fetchTransactions = async () => {
+          const page = parseTransactionsPage(
+            await requestJson(
+              `${config.baseUrl}${accountPath}/transactions?fromDate=${from}&toDate=${to}`,
+              { headers },
+              config.timeoutMs,
+            ),
+          );
+          if (page.totalPages > 1) {
+            throw new FinanceProviderError(
+              "invalid_response",
+              "Investec returned multiple pages; pagination is not implemented.",
+            );
+          }
+          return page.transactions;
+        };
+
         const [balance, transactions] = await Promise.all([
           requestJson(
             `${config.baseUrl}${accountPath}/balance`,
             { headers },
             config.timeoutMs,
           ).then(parseBalanceResponse),
-          requestJson(
-            `${config.baseUrl}${accountPath}/transactions?fromDate=${from}&toDate=${to}`,
-            { headers },
-            config.timeoutMs,
-          ).then(parseTransactionsResponse),
+          fetchTransactions(),
         ]);
 
         return { account, balance, transactions };

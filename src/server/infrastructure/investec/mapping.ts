@@ -135,12 +135,18 @@ export function mapSnapshot(input: MappingInput): FinanceSnapshot {
 
   const selected: RawTransaction[] = [];
   for (const items of byAccount.values()) {
+    if (items.length > MAX_TRANSACTIONS_PER_ACCOUNT) {
+      throw new FinanceProviderError(
+        "invalid_response",
+        `Investec returned more than ${MAX_TRANSACTIONS_PER_ACCOUNT} transactions for an account.`,
+      );
+    }
     const newestFirst = [...items].sort(
       (a, b) =>
         b.transactionDate.localeCompare(a.transactionDate) ||
         (b.postedOrder ?? 0) - (a.postedOrder ?? 0),
     );
-    selected.push(...newestFirst.slice(0, MAX_TRANSACTIONS_PER_ACCOUNT));
+    selected.push(...newestFirst);
   }
 
   const usedIds = new Set<string>();
