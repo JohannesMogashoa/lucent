@@ -250,6 +250,15 @@ serverless instances, so a multi-instance deployment can throttle the upstream s
 6. Rollback: unset `INVESTEC_ENVIRONMENT` (or remove it from the secret store) and redeploy; the
    app returns to demo mode with seeded data. Nothing is written to a database.
 
+## Observed during the live sandbox smoke (2026-12-14)
+
+`GET /api/finance` against the real sandbox returned `200` with `source: "investec"`, 8 accounts
+(5 cheque, 3 savings across three profiles), 57 posted transactions for the current month, the
+four local commitments and derived notifications (critical low balance, budget at 100%, upcoming
+car payment). This confirms the mapped shapes and the signed decimal amounts; it also shows the
+account endpoint returns multiple profiles, which the device currently surfaces as the first
+cheque plus a summed savings goal.
+
 ## Open items / limits
 
 - Production credentials and a production smoke were not available; the production base URL

@@ -67,7 +67,7 @@ pnpm start
 | `format`       | `prettier --write .` | format                               |
 | `format:check` | `prettier --check .` | verify formatting                    |
 
-Current gate: 192 tests across 22 files, plus lint, typecheck, Prettier and a production build,
+Current gate: 196 tests across 23 files, plus lint, typecheck, Prettier and a production build,
 all passing. Manual smoke covers all seven scenarios and five screens at desktop 1280 and mobile
 390 with no console errors or horizontal overflow.
 
@@ -149,7 +149,10 @@ require a rebuild.
 - Limits: the token cache and single-flight guard are per server instance (not global across
   serverless instances), up to 20 accounts, concurrency 2 per account, one retry on 408/5xx and
   network errors, a 10 s timeout, and posted transactions only (pending items are excluded
-  because their id/units are not stable).
+  because their id/units are not stable). The account endpoint returns every profile for the
+  authenticated user, so the snapshot maps all of them: the device shows the first cheque account
+  and the savings goal sums all savings balances. A single-profile deployment would need a
+  profile filter (open question).
 
 Contract details, observed sandbox shapes, amount units and the 2-legged/3-legged decision are in
 [`docs/investec-api-notes.md`](docs/investec-api-notes.md). A production live smoke is still

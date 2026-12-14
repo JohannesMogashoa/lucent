@@ -1,3 +1,5 @@
+"use client";
+
 import { useCallback, useMemo } from "react";
 import { KeyboardHelp } from "../../components/KeyboardHelp";
 import { ScenarioPanel } from "../../components/ScenarioPanel";
