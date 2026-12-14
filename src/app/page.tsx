@@ -8,9 +8,10 @@ import type { FinanceSource } from "../server/domain/finance";
  * sandbox or production; otherwise (including an empty value) the app is demo.
  *
  * Next 16 Cache Components rejects `export const dynamic = "force-dynamic"` and
- * route segment configs in this project, so the page is prerendered: switching
- * to live requires a build (the documented promotion/redeploy path), not just an
- * env edit on a running server.
+ * route segment configs in this project, and an earlier `connection()` + Suspense
+ * attempt was also rejected. The page is therefore prerendered: switching to live
+ * requires a build (the documented promotion/redeploy path), not just an env edit
+ * on a running server.
  */
 export default function Home() {
   const mode = resolveMode(process.env);

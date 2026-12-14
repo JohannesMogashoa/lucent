@@ -3,6 +3,7 @@ import { formatZar } from "../../lib/format";
 import { deriveNotifications } from "./notifications";
 import { createDemoSnapshot } from "../infrastructure/demoData";
 import { resolveThresholds } from "../domain/health";
+import type { FinanceSnapshot } from "./finance";
 
 const NOW = new Date(2026, 11, 14, 12, 0, 0);
 const thresholds = resolveThresholds({});
@@ -92,12 +93,20 @@ describe("deriveNotifications", () => {
   });
 
   it("never includes account numbers or raw payload fields", () => {
-    const notifications = deriveNotifications(createDemoSnapshot(NOW, "critical"), thresholds);
+    const base = createDemoSnapshot(NOW, "critical");
+    const sentinel = "SENTINEL-ACCOUNT-0001";
+    const snapshot: FinanceSnapshot = {
+      ...base,
+      accounts: base.accounts.map((account) =>
+        account.kind === "cheque" ? { ...account, id: sentinel } : account,
+      ),
+    };
+    const notifications = deriveNotifications(snapshot, thresholds);
     const serialized = JSON.stringify(notifications);
 
     expect(serialized).not.toMatch(/accountId/i);
     expect(serialized).not.toMatch(/token/i);
-    expect(serialized).not.toContain("3353431574710163189587446");
+    expect(serialized).not.toContain(sentinel);
   });
 
   it("produces no critical notification when the cheque balance is healthy", () => {

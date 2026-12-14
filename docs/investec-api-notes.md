@@ -1,7 +1,7 @@
 # Investec Private Bank API — contract spike (Task 1)
 
 Status: **complete** (2026-12-14). Live sandbox smoke performed against the official
-Investec sandbox with the sandbox credentials published on the developer portal.
+Investec sandbox with temporary sandbox credentials.
 No credentials, tokens or full account numbers are stored in this repository.
 
 ## Sources and access date
@@ -183,9 +183,11 @@ pending item is an integer (`999`). The mapper therefore:
 
 - Responses carry `meta.totalPages` and `links` (observed `{"totalPages": 1}`).
 - The sandbox returned a full history (263 items) in a single page for the default call.
-- M4 fetches the current month with `fromDate`/`toDate`, and keeps at most the latest 500
-  items per account (newest first by `postedOrder`/`transactionDate`), so paging behaviour
-  beyond the sandbox page is bounded and fail-closed rather than silently truncated.
+- M4 fetches the current month with `fromDate=<month start>&toDate=<first day of next month>`.
+  It does not implement pagination: if `meta.totalPages` is greater than 1, the provider fails
+  closed with `invalid_response` (HTTP 502) instead of following a next link. It also fails
+  closed if more than 500 posted items are returned for one account, rather than dropping
+  older rows. Truncation is therefore never silent.
 
 ### Errors and rate limits
 
@@ -214,12 +216,13 @@ kind, balanceCents}`. Savings is classified by an explicit product keyword list
 - `GET /za/pb/v1/accounts/{accountId}/balance` -> `availableBalance ?? currentBalance`, decimal
   ZAR converted to integer cents with fixed-point arithmetic (`decimalToCents`); negative
   balances are allowed, while non-finite amounts fail closed.
-- `GET /za/pb/v1/accounts/{accountId}/transactions?fromDate=<month start>&toDate=<today>` ->
+- `GET /za/pb/v1/accounts/{accountId}/transactions?fromDate=<month start>&toDate=<first day of next month>` ->
   posted transactions only. Sign comes from `type` (DEBIT negative, CREDIT positive) and the
   magnitude is converted from decimal ZAR; `uuid` is the stable id, falling back to
   `tx-{accountId}-{postedOrder}`. Pending items are excluded (empty uuid, integer amount, null
-  posting dates). Rows are capped at the newest 500 per account and filtered to the current
-  calendar month.
+  posting dates). The provider fails closed if the response reports multiple pages or more than
+  500 posted rows for one account; it does not paginate or silently truncate. Rows are filtered
+  to the current calendar month.
 - Commitments, budget and savings target: `localCommitments(now)` (four local bills), config
   `INVESTEC_MONTHLY_BUDGET_CENTS`, config `INVESTEC_SAVINGS_GOAL_TARGET_CENTS`; savings current
   is the sum of savings-account balances.

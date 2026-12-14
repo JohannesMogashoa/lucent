@@ -141,8 +141,9 @@ just an env edit on a running server.
   [API notes](docs/investec-api-notes.md) and `src/server/infrastructure/investec/commitments.ts`).
 - Live notifications are derived from real balances, current-month spend and upcoming local bills.
   Demo keeps its seeded notifications so M3 behaviour is unchanged.
-- Every screen and the header badge render `LIVE` / `Investec data` from the snapshot's own
-  `source` field, not from a prop.
+- Every device screen renders `LIVE` / `DEMO` from the snapshot's own `source` field; the
+  header badge uses the deployment mode resolved by the page. Both come from the same live/demo
+  decision.
 - Failures are visible, never silent: `not_configured` → `503` "Live data is not configured.",
   `authentication_failed`/`invalid_response` → `502`, `rate_limited` → `429` with `Retry-After`,
   and anything else → `503`. Error bodies are generic and never contain tokens, secrets, account
