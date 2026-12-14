@@ -74,6 +74,23 @@ describe("Simulator live mode", () => {
     expect(screen.getByTestId("screen-overview")).toHaveAttribute("data-balance-cents", "2500000");
   });
 
+  it("shows OFFLINE with no demo balances when the first live request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("do-not-leak-123");
+      }),
+    );
+
+    render(<Simulator mode="live" bootMs={0} />);
+
+    expect(await screen.findByTestId("screen-no-data")).toBeTruthy();
+    expect(screen.getByText("OFFLINE")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("2500000");
+    expect(document.body.textContent).not.toContain("do-not-leak-123");
+    expect(document.body.textContent).toContain("Live data is temporarily unavailable.");
+  });
+
   it("refreshes with the main button and keeps last-known data when it fails", async () => {
     const fetchMock = vi
       .fn()

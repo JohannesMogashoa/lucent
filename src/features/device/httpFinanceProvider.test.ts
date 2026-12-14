@@ -91,7 +91,20 @@ describe("createHttpFinanceProvider", () => {
 
     await expect(
       createHttpFinanceProvider("/api/finance", 20).getSnapshot(new Date()),
-    ).rejects.toThrow();
+    ).rejects.toThrow("Live data is temporarily unavailable.");
+  });
+
+  it("throws the generic error when fetch rejects (network failure)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    await expect(createHttpFinanceProvider().getSnapshot(new Date())).rejects.toThrow(
+      "Live data is temporarily unavailable.",
+    );
   });
 
   it("does not leak upstream error details in the generic message", async () => {

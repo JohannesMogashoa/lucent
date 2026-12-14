@@ -21,6 +21,10 @@ export function createHttpFinanceProvider(
       const response = await fetch(url, {
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
+      }).catch(() => {
+        // Network failures and aborts are generic to the device; never surface
+        // browser error text or upstream detail.
+        throw new Error(GENERIC_UNAVAILABLE);
       });
 
       if (!response.ok) throw new Error(GENERIC_UNAVAILABLE);
