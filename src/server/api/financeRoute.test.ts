@@ -1,6 +1,8 @@
 // Route handler test: runs in the server project so `server-only` is stubbed.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, financeRoute } from "../../app/api/finance/route";
+import { __resetDatabaseForTests } from "../lib/db";
+import { resolveLiveSession } from "../lib/liveSession";
 import type { FinanceProvider } from "../infrastructure/financeProvider";
 import type { FinanceSnapshot } from "../domain/finance";
 import { FinanceProviderError } from "../infrastructure/investec/errors";
@@ -41,7 +43,13 @@ function headersOf(response: Response): Record<string, string> {
 }
 
 beforeEach(() => {
+  vi.stubEnv("LUCENT_DB_PATH", ":memory:");
+  __resetDatabaseForTests();
   vi.clearAllMocks();
+  vi.mocked(resolveLiveSession).mockReturnValue({
+    status: "authenticated",
+    principal: { sessionId: "session-1", operatorId: "default" },
+  });
 });
 
 describe("financeRoute", () => {
@@ -114,13 +122,45 @@ describe("financeRoute", () => {
   });
 });
 
+describe("GET authorization", () => {
+  it("returns 401 without a valid live session", async () => {
+    vi.mocked(resolveLiveSession).mockReturnValue({ status: "unauthorized" });
+
+    const response = await GET(new Request("http://localhost/api/finance"));
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({
+      error: { code: "unauthorized", message: "Authentication required." },
+    });
+    expect(createInvestecProvider).not.toHaveBeenCalled();
+  });
+
+  it("returns 503 when live access is not configured", async () => {
+    vi.mocked(resolveLiveSession).mockReturnValue({ status: "not_configured" });
+
+    const response = await GET(new Request("http://localhost/api/finance"));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: { code: "not_configured", message: "Live data is not configured." },
+    });
+    expect(createInvestecProvider).not.toHaveBeenCalled();
+  });
+});
+
 describe("GET single-flight", () => {
   it("calls the provider once for concurrent requests", async () => {
     const calls = { count: 0 };
     vi.mocked(createInvestecProvider).mockReturnValue(providerThat(snapshot, calls));
-    vi.mocked(readInvestecConfig).mockReturnValue({} as ReturnType<typeof readInvestecConfig>);
+    vi.mocked(readInvestecConfig).mockReturnValue({
+      monthlyBudgetCents: 1_000_000,
+      savingsGoalTargetCents: 15_000_000,
+    } as ReturnType<typeof readInvestecConfig>);
 
-    const [first, second] = await Promise.all([GET(), GET()]);
+    const [first, second] = await Promise.all([
+      GET(new Request("http://localhost/api/finance")),
+      GET(new Request("http://localhost/api/finance")),
+    ]);
 
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
@@ -135,4 +175,8 @@ vi.mock("../infrastructure/investec/createInvestecProvider", () => ({
 
 vi.mock("../infrastructure/investec/config", () => ({
   readInvestecConfig: vi.fn(),
+}));
+
+vi.mock("../lib/liveSession", () => ({
+  resolveLiveSession: vi.fn(),
 }));

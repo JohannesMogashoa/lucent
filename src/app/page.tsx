@@ -1,4 +1,5 @@
 import { DemoBadge } from "../components/DemoBadge";
+import { LiveAccessGate } from "../features/device/LiveAccessGate";
 import { Simulator } from "../features/device/Simulator";
 import { resolveMode } from "../lib/mode";
 import type { FinanceSource } from "../server/domain/finance";
@@ -26,7 +27,7 @@ export default function Home() {
         </div>
         <DemoBadge source={source} />
       </header>
-      <Simulator mode={mode} />
+      {mode === "live" ? <LiveAccessGate /> : <Simulator mode="demo" />}
       <footer className="text-muted mt-6 text-xs">
         {mode === "live"
           ? "Live Investec data · read-only · no money movement"

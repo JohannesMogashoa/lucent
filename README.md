@@ -11,6 +11,8 @@ OLED screen, a rotary dial and a main button, showing five fictional ZAR screens
 > data and explicit freshness (5-minute stale threshold, 30-second tick, `DATA STALE` vs
 > `CONNECTION LOST`/`RECONNECTING`) are in place. A server-side Investec Private Bank provider
 > behind `GET /api/finance` is opt-in via `INVESTEC_ENVIRONMENT`; demo mode stays the default.
+> Live access requires a shared operator code and a signed, HttpOnly session cookie, and
+> acknowledged alerts persist per browser so a refresh cannot resurrect them.
 > XState owns the device lifecycle; E2E/Playwright and the production live smoke remain later
 > milestones (see [Known gaps](#known-gaps)).
 
@@ -136,6 +138,31 @@ just an env edit on a running server.
 - The provider obtains a 2-legged OAuth 2.0 client-credentials token (Basic auth + `x-api-key`),
   caches it in memory per server instance and refreshes it when less than 60 seconds remain.
   Concurrent requests share one token request and one in-flight snapshot request.
+- Live access is gated: `INVESTEC_ACCESS_TOKEN` (shared operator code) and
+  `INVESTEC_SESSION_SECRET` must both be set (at least 32 characters each). The browser
+  shows a login form; `POST /api/live/login` compares the code timing-safe and sets an
+  HttpOnly, Secure-in-production, SameSite=Strict, HMAC-signed session cookie valid for
+  8 hours. `GET /api/finance` returns `401` without a valid session and never falls back to
+  demo at runtime. `POST /api/live/logout` clears it. After five failed logins per IP per
+  five minutes per instance, further attempts return `429`; the limiter is in-memory and per
+  instance, so a multi-instance deployment needs a shared limiter/WAF. Deploy behind a proxy
+  that overwrites `X-Forwarded-For` (or use a trusted platform header), otherwise a client
+  can rotate the header to bypass the limit. This is single-operator access, not
+  multi-user accounts or consent.
+- Acknowledgements persist per browser in `localStorage` as notification IDs. Live IDs are
+  stable across refreshes, so acknowledging an alert and then refreshing keeps it
+  acknowledged. The store holds only IDs, is not shared between devices, and degrades to
+  session-only if storage is unavailable.
+- Commitments, budget and savings-target values are operator configuration (environment
+  settings), not end-user editable stored settings; there is no server-side user profile or
+  history store in this prototype.
+- Security and privacy controls, POPIA-aligned principles, retention limits and production
+  gaps are documented in [SECURITY_PRIVACY.md](SECURITY_PRIVACY.md). Security-relevant
+  login/session/finance events are logged as structured JSON without codes, cookies, tokens,
+  account numbers or balances.
+- Route, component and hook tests cover `401`/`503` behaviour, cookie signing/expiry,
+  login rate limiting, acknowledgement persistence across refresh, and the live gate's
+  login/logout states.
 - Accounts, balances and posted transactions come from Investec; scheduled commitments, the
   monthly budget and the savings target are local settings (see
   [API notes](docs/investec-api-notes.md) and `src/server/infrastructure/investec/commitments.ts`).
@@ -201,9 +228,11 @@ lucent/
 │   │   ├── screens.test.tsx  # calculations-driven screen assertions
 │   │   ├── useSimulator.test.tsx
 │   │   └── Simulator.test.tsx
-│   ├── lib/              # format.ts (device money/time formatting), financeSnapshot.ts (wire contract)
-│   ├── app/api/finance/route.ts  # GET /api/finance (dynamic, no-store, single-flight)
+│   ├── lib/              # format.ts, financeSnapshot.ts, acknowledgements.ts (per-browser IDs)
+│   ├── app/api/finance/route.ts  # GET /api/finance (session-gated, no-store, single-flight)
+│   ├── app/api/live/{login,session,logout}/route.ts
 │   ├── features/device/httpFinanceProvider.ts  # browser-safe client for /api/finance
+│   ├── server/lib/       # liveAccessConfig.ts, session.ts (HMAC cookies), loginLimiter.ts, audit.ts
 │   ├── server/infrastructure/investec/  # config, errors, http, auth, mapping, commitments, provider
 │   └── server/api/financeRoute.test.ts  # route statuses and single-flight
 │   ├── server/
@@ -214,7 +243,8 @@ lucent/
 │   │   │   └── deviceMachine.ts (XState lifecycle) + deviceMachine.test.ts
 │   │   └── infrastructure/ # financeProvider.ts, demoProvider.ts, demoData.ts + demoData.test.ts
 │   └── test/             # Vitest setup
-├── .env.example          # reserved, empty Investec variables (not used yet)
+├── .env.example          # empty Investec and live access secrets (never commit values)
+├── SECURITY_PRIVACY.md   # access model, data handling, retention and production gaps
 ├── AGENTS.md             # project source of truth
 ├── package.json
 └── ...                   # configs and lockfile
@@ -241,7 +271,8 @@ dependency; the hook injects a `FinanceProvider` so component tests can use a de
 - M3 — financial simulation: pure calculations, configurable thresholds, five seeded presets,
   the seven-scenario matrix, explicit freshness and reconnect. Complete.
 - M4 — Investec integration: server-side 2-legged provider, mapping, errors, safe refresh,
-  opt-in live mode and `/api/finance`. Complete (production smoke pending).
+  opt-in live mode, `/api/finance`, a shared-code/session gate, persistent per-browser
+  acknowledgements and audit/privacy documentation. Complete (production smoke pending).
 - Live mode is resolved at build time (`/` is prerendered), so switching to live requires a
   rebuild/promotion rather than a runtime environment edit.
 - M5 — demo and submission readiness: E2E, docs, architecture/parts list, demo video.
@@ -252,7 +283,13 @@ Later: desktop overlay (Electron is likely) and optional hardware/Wokwi simulati
 
 - Live Investec mode is implemented and opt-in; a production live smoke and any 3-legged/consent
   flow are not implemented (the documented flow is 2-legged and requires no consent).
-- Commitment, budget and savings-target data are local product settings, not Investec data.
+- Live access is a single shared operator code with a signed cookie. There are no multi-user
+  accounts, per-user consent records, per-user data isolation or delegated Investec tokens.
+- Acknowledgements are stored per browser in `localStorage`, not server-side; they are not
+  shared between devices and disappear when site data is cleared. Commitments, budget and
+  savings target are operator env settings, not user-editable stored settings.
+- Audit events go to server/host logs; there is no durable, tamper-evident audit store or
+  enforced retention policy in the prototype.
 - No payments, transfers or money movement exist or are planned in the initial product.
 - Health thresholds are provisional demo defaults (85% of budget warns; R 2,500.00 is critical)
   but are configurable and validated; the final product thresholds remain a product decision.

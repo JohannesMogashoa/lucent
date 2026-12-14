@@ -5,6 +5,16 @@ import { useActorRef, useSelector } from "@xstate/react";
 import { createDemoSnapshot, type DemoPresetId } from "../../server/infrastructure/demoData";
 import { createDemoProvider } from "../../server/infrastructure/demoProvider";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
+import {
+  applyAcknowledgedNotifications,
+  loadAcknowledgedIds,
+  saveAcknowledgedIds,
+} from "../../lib/acknowledgements";
+import {
+  fetchServerAcknowledgedIds,
+  saveServerAcknowledgedIds,
+} from "../../lib/serverAcknowledgements";
+import type { FinanceSnapshot } from "../../server/domain/finance";
 import { DEFAULT_THRESHOLDS, resolveThresholds } from "../../server/domain/health";
 import type { Thresholds } from "../../server/domain/health";
 import {
@@ -113,9 +123,19 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
 
   const requestRef = useRef(0);
   const hasLoadedRef = useRef(false);
+  const acknowledgedIds = useRef<Set<string>>(new Set());
   const activeProvider = useMemo(() => provider ?? createDemoProvider(preset), [provider, preset]);
 
+  const withAcknowledgements = useCallback(
+    (snapshot: FinanceSnapshot) =>
+      applyAcknowledgedNotifications(snapshot, acknowledgedIds.current),
+    [],
+  );
+
   // Initial load: exactly once per mount. Preset switches use SCENARIO_CHANGED, not a reload.
+  // In live mode acknowledgements come from the server so they survive reloads and
+  // are shared by every device for the operator; a failed read fails closed and
+  // leaves alerts unacknowledged rather than trusting a local list.
   useEffect(() => {
     if (hasLoadedRef.current) return;
     hasLoadedRef.current = true;
@@ -123,23 +143,47 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
     const initialProvider = provider ?? createDemoProvider(initialPreset);
     const started = Date.now();
 
-    initialProvider.getSnapshot(new Date()).then(
-      (snapshot) => {
-        actor.send({ type: "SNAPSHOT_READY", snapshot });
-        const wait = Math.max(0, bootMs - (Date.now() - started));
-        window.setTimeout(() => actor.send({ type: "BOOTED" }), wait);
-      },
-      (error: unknown) => {
-        actor.send({ type: "CONNECTION_LOST", message: errorMessage(error) });
-      },
-    );
-  }, [actor, bootMs, initialPreset, provider]);
+    async function load() {
+      let ids = live ? new Set<string>() : loadAcknowledgedIds();
+      if (live) {
+        try {
+          ids = new Set(await fetchServerAcknowledgedIds());
+        } catch {
+          ids = new Set();
+        }
+      }
+      acknowledgedIds.current = ids;
+
+      const snapshot = await initialProvider.getSnapshot(new Date());
+      actor.send({ type: "SNAPSHOT_READY", snapshot: withAcknowledgements(snapshot) });
+      const wait = Math.max(0, bootMs - (Date.now() - started));
+      window.setTimeout(() => actor.send({ type: "BOOTED" }), wait);
+    }
+
+    void load().catch((error: unknown) => {
+      actor.send({ type: "CONNECTION_LOST", message: errorMessage(error) });
+    });
+  }, [actor, bootMs, initialPreset, live, provider, withAcknowledgements]);
 
   const send = useCallback(
     (event: SimulatorEvent) => {
+      if (event.type === "ALERT_ACKNOWLEDGED") {
+        const next = new Set(acknowledgedIds.current).add(event.notificationId);
+        if (live) {
+          void saveServerAcknowledgedIds([...next]).then((serverIds) => {
+            acknowledgedIds.current = new Set(serverIds);
+          }).catch(() => {
+            // Keep the optimistic local acknowledgement; a later refresh
+            // re-reads the server and restores the alert if the save failed.
+          });
+        } else {
+          acknowledgedIds.current = next;
+          saveAcknowledgedIds(next);
+        }
+      }
       actor.send(event);
     },
-    [actor],
+    [actor, live],
   );
 
   const refresh = useCallback(() => {
@@ -154,28 +198,39 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
     const requestId = ++requestRef.current;
     send({ type: "REFRESH_REQUESTED" });
 
-    void activeProvider.getSnapshot(new Date()).then(
-      (snapshot) => {
-        if (requestId === requestRef.current) {
-          send({ type: "REFRESH_SUCCEEDED", snapshot });
+    void (async () => {
+      let ids = acknowledgedIds.current;
+      if (live) {
+        try {
+          ids = new Set([...ids, ...await fetchServerAcknowledgedIds()]);
+        } catch {
+          // Keep the last known set; the financial snapshot still refreshes.
         }
-      },
-      (error: unknown) => {
-        if (requestId === requestRef.current) {
-          send({ type: "CONNECTION_LOST", message: errorMessage(error) });
-        }
-      },
-    );
-  }, [activeProvider, send, state.device.phase]);
+      }
+      acknowledgedIds.current = ids;
+
+      const snapshot = await activeProvider.getSnapshot(new Date());
+      if (requestId === requestRef.current) {
+        send({ type: "REFRESH_SUCCEEDED", snapshot: withAcknowledgements(snapshot) });
+      }
+    })().catch((error: unknown) => {
+      if (requestId === requestRef.current) {
+        send({ type: "CONNECTION_LOST", message: errorMessage(error) });
+      }
+    });
+  }, [activeProvider, live, send, state.device.phase, withAcknowledgements]);
 
   const setPreset = useCallback(
     (next: DemoPresetId) => {
       if (live) return;
       requestRef.current += 1;
       setPresetState(next);
-      send({ type: "SCENARIO_CHANGED", snapshot: createDemoSnapshot(new Date(), next) });
+      send({
+        type: "SCENARIO_CHANGED",
+        snapshot: withAcknowledgements(createDemoSnapshot(new Date(), next)),
+      });
     },
-    [send, live],
+    [send, live, withAcknowledgements],
   );
 
   return { state, preset, refresh, setPreset, send, freshness };

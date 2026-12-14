@@ -25,6 +25,9 @@ export interface MappingInput {
   commitments: Commitment[];
   now: Date;
   config: InvestecConfig;
+  /** Optional per-deployment overrides for the savings target and monthly budget. */
+  savingsTargetCents?: number;
+  budgetCents?: number;
 }
 
 /**
@@ -70,7 +73,16 @@ function uniqueId(base: string, used: Set<string>): string {
  * snapshot would misrepresent the user's position.
  */
 export function mapSnapshot(input: MappingInput): FinanceSnapshot {
-  const { accounts, balances, transactions, commitments, now, config } = input;
+  const {
+    accounts,
+    balances,
+    transactions,
+    commitments,
+    now,
+    config,
+    savingsTargetCents,
+    budgetCents,
+  } = input;
 
   const balanceByAccount = new Map<string, RawBalance>();
   for (const balance of balances) {
@@ -184,10 +196,10 @@ export function mapSnapshot(input: MappingInput): FinanceSnapshot {
     savingsGoal: {
       id: "emergency",
       name: "Emergency fund",
-      targetCents: config.savingsGoalTargetCents,
+      targetCents: savingsTargetCents ?? config.savingsGoalTargetCents,
       currentCents: savingsCurrentCents,
     },
-    budgetCents: config.monthlyBudgetCents,
+    budgetCents: budgetCents ?? config.monthlyBudgetCents,
     notifications: [],
   };
 

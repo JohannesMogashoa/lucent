@@ -22,6 +22,12 @@ and 3-legged as "for third parties … You must be an approved third party".
 No user consent, authorisation code or redirect flow is required for M4. M4 therefore uses a
 single-server-client token cache and never requests user consent.
 
+This Investec decision is separate from the browser's application access control. Live mode
+also requires a shared `INVESTEC_ACCESS_TOKEN` and `INVESTEC_SESSION_SECRET`; the browser
+logs in through `POST /api/live/login`, receives an HttpOnly/signed session cookie, and
+`GET /api/finance` returns `401` without one. That is single-operator access control, not
+Investec user consent or multi-user authentication. See `SECURITY_PRIVACY.md`.
+
 ## Exact contract as observed live
 
 ### Token

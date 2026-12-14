@@ -5,6 +5,7 @@ import type { FinanceSnapshot } from "../../domain/finance";
 import type { InvestecConfig } from "./config";
 import { TokenStore, fetchToken } from "./auth";
 import { requestJson } from "./http";
+import type { LocalSettings } from "../../domain/settings";
 import { mapSnapshot } from "./mapping";
 import { localCommitments } from "./commitments";
 import { parseAccountsResponse, parseBalanceResponse, parseTransactionsPage } from "./types";
@@ -52,6 +53,7 @@ function authHeaders(token: string): Record<string, string> {
 export function createInvestecProvider(
   config: InvestecConfig,
   tokenStore: TokenStore = new TokenStore(() => fetchToken(config)),
+  settings?: LocalSettings,
 ): FinanceProvider {
   return {
     async getSnapshot(now: Date): Promise<FinanceSnapshot> {
@@ -108,9 +110,11 @@ export function createInvestecProvider(
         accounts: details.map((detail) => detail.account),
         balances: details.map((detail) => detail.balance),
         transactions: details.flatMap((detail) => detail.transactions),
-        commitments: localCommitments(now),
+        commitments: settings?.commitments ?? localCommitments(now),
         now,
         config,
+        budgetCents: settings?.budgetCents,
+        savingsTargetCents: settings?.savingsTargetCents,
       });
     },
   };
