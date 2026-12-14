@@ -111,6 +111,20 @@ describe("Simulator live mode", () => {
     expect(screen.getByTestId("screen-overview")).toHaveAttribute("data-balance-cents", "2500000");
   });
 
+  it("marks a stale snapshot as stale instead of presenting it as live", async () => {
+    const stale = {
+      ...liveSnapshot,
+      asOf: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(stale)));
+
+    render(<Simulator mode="live" bootMs={0} staleAfterMs={60_000} />);
+    await screen.findByTestId("screen-overview");
+
+    expect(await screen.findByText(/DATA STALE/)).toBeTruthy();
+    expect(screen.getByTestId("live-refresh")).toBeEnabled();
+  });
+
   it("does not allow demo presets to change live data", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(liveSnapshot)));
 

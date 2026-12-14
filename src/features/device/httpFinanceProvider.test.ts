@@ -83,6 +83,20 @@ describe("createHttpFinanceProvider", () => {
     ).rejects.toThrow();
   });
 
+  it("does not leak upstream error details in the generic message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response(503, { error: "do-not-leak-123", trace: "abc" })),
+    );
+
+    await expect(createHttpFinanceProvider().getSnapshot(new Date())).rejects.toThrow(
+      "Live data is temporarily unavailable.",
+    );
+    await expect(createHttpFinanceProvider().getSnapshot(new Date())).rejects.not.toThrow(
+      /do-not-leak-123|abc/,
+    );
+  });
+
   it("uses a custom URL when provided", async () => {
     const fetchMock = vi.fn(async () => response(200, snapshot));
     vi.stubGlobal("fetch", fetchMock);
