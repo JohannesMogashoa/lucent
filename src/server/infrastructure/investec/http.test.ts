@@ -99,14 +99,14 @@ describe("requestJson", () => {
   it("throws unavailable when the request times out", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(
-        (_url: string, init: RequestInit) =>
-          new Promise((_resolve, reject) => {
-            init.signal?.addEventListener("abort", () =>
-              reject(new DOMException("The operation was aborted.", "TimeoutError")),
-            );
-          }),
-      ),
+      vi.fn((url: string, init: RequestInit) => {
+        void url;
+        return new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("The operation was aborted.", "TimeoutError")),
+          );
+        });
+      }),
     );
 
     await expect(requestJson("https://example.test/x", {}, 20)).rejects.toMatchObject({

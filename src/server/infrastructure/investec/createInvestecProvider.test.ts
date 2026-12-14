@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInvestecProvider } from "./createInvestecProvider";
 import type { InvestecConfig } from "./config";
-import { FinanceProviderError } from "./errors";
 import { parseAccountsResponse, type RawAccount } from "./types";
 import { parseTransactionsResponse, type RawTransaction } from "./types";
 

@@ -38,7 +38,7 @@ export function Overview({ state }: { state: SimulatorState }) {
         </span>
       ) : null}
       <span className={styles.meta}>
-        DEMO · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
+        {state.finance.source === "demo" ? "DEMO" : "LIVE"} · {formatDeviceTime(state.device.lastUpdatedAt ?? state.finance.asOf)}
       </span>
     </div>
   );

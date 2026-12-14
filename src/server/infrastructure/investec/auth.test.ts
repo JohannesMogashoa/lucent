@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TokenStore, fetchToken, type TokenResponse } from "./auth";
+import { TokenStore, fetchToken } from "./auth";
 import type { InvestecConfig } from "./config";
-import { FinanceProviderError } from "./errors";
 
 const CONFIG: InvestecConfig = {
   clientId: "client-id",
@@ -16,10 +15,6 @@ const CONFIG: InvestecConfig = {
   savingsGoalTargetCents: 15_000_000,
 };
 
-function tokenResponse(accessToken = "token-1", expiresIn = 1800): TokenResponse {
-  return { accessToken, expiresInSec: expiresIn };
-}
-
 function jsonResponse(status: number, body: unknown) {
   return {
     ok: status >= 200 && status < 300,
@@ -30,7 +25,7 @@ function jsonResponse(status: number, body: unknown) {
 }
 
 function stubFetch(body: unknown, status = 200) {
-  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => jsonResponse(status, body));
+  const fetchMock = vi.fn(async () => jsonResponse(status, body));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -46,7 +41,7 @@ describe("fetchToken", () => {
     await fetchToken(CONFIG);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(CONFIG.tokenUrl);
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({

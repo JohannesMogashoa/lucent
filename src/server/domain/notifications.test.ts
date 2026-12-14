@@ -7,10 +7,6 @@ import { resolveThresholds } from "../domain/health";
 const NOW = new Date(2026, 11, 14, 12, 0, 0);
 const thresholds = resolveThresholds({});
 
-function titles(snapshot: ReturnType<typeof createDemoSnapshot>) {
-  return deriveNotifications(snapshot, thresholds).map((notification) => notification.title);
-}
-
 describe("deriveNotifications", () => {
   it("raises a critical notification when the cheque balance is below the critical threshold", () => {
     const notifications = deriveNotifications(createDemoSnapshot(NOW, "critical"), thresholds);

@@ -1,6 +1,7 @@
 import type { DevicePhase } from "../server/domain/device";
 import type { FreshnessState } from "../server/domain/freshness";
 import type { DemoPresetId } from "../server/infrastructure/demoData";
+import type { SimulatorMode } from "../features/device/mode";
 
 const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = [
   { id: "healthy", label: "Healthy", detail: "Green · spending on track" },
@@ -17,6 +18,7 @@ const PRESETS: readonly { id: DemoPresetId; label: string; detail: string }[] = 
 const isStale = (phase: DevicePhase) => phase === "disconnected" || phase === "reconnecting";
 
 interface ScenarioPanelProps {
+  mode: SimulatorMode;
   preset: DemoPresetId;
   onChange: (preset: DemoPresetId) => void;
   onConnectionLost: () => void;
@@ -28,7 +30,20 @@ interface ScenarioPanelProps {
   freshness?: FreshnessState;
 }
 
+function freshnessLabelFor(
+  phase: DevicePhase,
+  freshness: FreshnessState,
+  lastUpdatedAt: string | null,
+): string {
+  if (!lastUpdatedAt) return "No data";
+  if (phase === "disconnected" || phase === "reconnecting") return "Stale";
+  if (freshness === "stale") return "Stale";
+  if (freshness === "unavailable") return "No data";
+  return "Fresh";
+}
+
 export function ScenarioPanel({
+  mode,
   preset,
   onChange,
   onConnectionLost,
@@ -41,20 +56,73 @@ export function ScenarioPanel({
   const connectionStale = isStale(phase);
   const ageStale = !connectionStale && freshness === "stale" && lastUpdatedAt !== null;
   const canRetry = connectionStale || freshness === "stale";
-  const status = connectionStale
-    ? phase === "disconnected"
-      ? "Offline"
-      : "Reconnecting"
-    : ageStale
-      ? "Stale"
-      : "Simulated";
-  const freshnessLabel = !lastUpdatedAt
-    ? "No data"
-    : freshness === "stale"
-      ? "Stale"
-      : freshness === "unavailable"
-        ? "No data"
-        : "Fresh";
+  const status = mode === "live"
+    ? connectionStale
+      ? phase === "disconnected"
+        ? "Offline"
+        : "Reconnecting"
+      : ageStale
+        ? "Stale"
+        : "Live"
+    : connectionStale
+      ? phase === "disconnected"
+        ? "Offline"
+        : "Reconnecting"
+      : ageStale
+        ? "Stale"
+        : "Simulated";
+
+  const lastUpdated = lastUpdatedAt
+    ? `${new Date(lastUpdatedAt).toLocaleTimeString("en-ZA")} · ${freshnessLabelFor(phase, freshness, lastUpdatedAt)}`
+    : "not yet · No data";
+
+  if (mode === "live") {
+    return (
+      <section className="border-line bg-surface rounded-2xl border p-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-semibold">Live data</h2>
+          <span className="text-muted font-mono text-[10px] tracking-[0.16em] uppercase">
+            {status}
+          </span>
+        </div>
+        <p className="text-muted mt-1 text-xs">Investec read-only · not a banking action</p>
+
+        <div className="mt-3 flex flex-col gap-1 rounded-lg border border-line bg-paper p-3 text-xs">
+          <p>Accounts, balances and posted transactions come from the configured Investec environment.</p>
+          <p className="text-muted">
+            Scheduled commitments, the monthly budget and the savings target are local settings,
+            not bank data.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          data-testid="live-refresh"
+          onClick={onRetry}
+          disabled={!canRetry}
+          className="border-line bg-paper hover:border-ink mt-3 rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span className="block text-sm font-medium">Refresh</span>
+          <span className="text-muted block text-xs">
+            {canRetry
+              ? connectionStale
+                ? "Still offline — press to retry and restore current data."
+                : "Data is older than the threshold — press to refresh and restore current data."
+              : "Reload the latest account, balance and transaction data."}
+          </span>
+        </button>
+
+        <p className="text-muted mt-3 font-mono text-[11px]" data-testid="last-updated">
+          Updated: {lastUpdated}
+        </p>
+        {refreshError ? (
+          <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            {refreshError}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
 
   return (
     <section className="border-line bg-surface rounded-2xl border p-4">
@@ -102,10 +170,7 @@ export function ScenarioPanel({
         </span>
       </button>
       <p className="text-muted mt-3 font-mono text-[11px]" data-testid="last-updated">
-        Updated:{" "}
-        {lastUpdatedAt
-          ? `${new Date(lastUpdatedAt).toLocaleTimeString("en-ZA")} · ${freshnessLabel}`
-          : "not yet · No data"}
+        Updated: {lastUpdated}
       </p>
       {refreshError ? (
         <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">

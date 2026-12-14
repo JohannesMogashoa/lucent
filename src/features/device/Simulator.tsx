@@ -1,6 +1,4 @@
-"use client";
-
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { KeyboardHelp } from "../../components/KeyboardHelp";
 import { ScenarioPanel } from "../../components/ScenarioPanel";
 import type { FinanceProvider } from "../../server/infrastructure/financeProvider";
@@ -9,8 +7,12 @@ import type { Thresholds } from "../../server/domain/health";
 import type { SimulatorEvent } from "../../server/domain/device";
 import { Device } from "./Device";
 import { useSimulator } from "./useSimulator";
+import { createHttpFinanceProvider } from "./httpFinanceProvider";
+import type { SimulatorMode } from "./mode";
+
 
 export interface SimulatorProps {
+  mode?: SimulatorMode;
   initialPreset?: DemoPresetId;
   provider?: FinanceProvider;
   bootMs?: number;
@@ -24,6 +26,7 @@ export interface SimulatorProps {
 }
 
 export function Simulator({
+  mode = "demo",
   initialPreset = "healthy",
   provider,
   bootMs,
@@ -32,9 +35,17 @@ export function Simulator({
   tickMs,
   thresholds,
 }: SimulatorProps) {
+  // In live mode the browser talks to GET /api/finance; demo presets are never
+  // passed a provider so they cannot mutate live data.
+  const resolvedProvider = useMemo(() => {
+    if (provider) return provider;
+    return mode === "live" ? createHttpFinanceProvider() : undefined;
+  }, [mode, provider]);
+
   const { state, preset, setPreset, refresh, send, freshness } = useSimulator({
     initialPreset,
-    provider,
+    provider: resolvedProvider,
+    live: mode === "live",
     bootMs,
     staleAfterMs,
     tickMs,
@@ -66,8 +77,9 @@ export function Simulator({
         </div>
         <aside className="flex flex-col gap-4">
           <ScenarioPanel
+            mode={mode}
             preset={preset}
-            onChange={setPreset}
+            onChange={mode === "demo" ? setPreset : () => {}}
             onConnectionLost={() => send({ type: "CONNECTION_LOST", message: "Simulated offline" })}
             onRetry={refresh}
             phase={state.device.phase}

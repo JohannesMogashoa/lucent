@@ -45,6 +45,11 @@ export interface UseSimulatorOptions {
    * inline literal recreates the machine on every render.
    */
   thresholds?: Partial<Thresholds>;
+  /**
+   * Live mode: demo presets are disabled so a preset can never overwrite real
+   * data. Boot/refresh still go through the injected provider.
+   */
+  live?: boolean;
 }
 
 function errorMessage(error: unknown): string {
@@ -59,6 +64,7 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
     staleAfterMs,
     tickMs = DEFAULT_FRESHNESS_TICK_MS,
     thresholds,
+    live = false,
   } = options;
 
   // Stable default keeps the machine (and actor) from being rebuilt on unrelated renders.
@@ -164,11 +170,12 @@ export function useSimulator(options: UseSimulatorOptions = {}) {
 
   const setPreset = useCallback(
     (next: DemoPresetId) => {
+      if (live) return;
       requestRef.current += 1;
       setPresetState(next);
       send({ type: "SCENARIO_CHANGED", snapshot: createDemoSnapshot(new Date(), next) });
     },
-    [send],
+    [send, live],
   );
 
   return { state, preset, refresh, setPreset, send, freshness };

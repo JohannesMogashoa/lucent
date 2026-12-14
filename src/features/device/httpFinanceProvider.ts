@@ -14,7 +14,10 @@ export function createHttpFinanceProvider(
   timeoutMs = 10_000,
 ): FinanceProvider {
   return {
-    async getSnapshot(_now: Date): Promise<FinanceSnapshot> {
+    async getSnapshot(now: Date): Promise<FinanceSnapshot> {
+      // The provider interface takes a timestamp; the HTTP route fetches fresh
+      // data itself, so the argument is intentionally unused.
+      void now;
       const response = await fetch(url, {
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
