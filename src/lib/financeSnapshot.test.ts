@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseFinanceSnapshot } from "./financeSnapshot";
+import { parseFinanceSnapshot, type FinanceSnapshotWire } from "./financeSnapshot";
 
 const now = "2026-12-14T12:00:00.000Z";
 
-function validSnapshot(): Record<string, any> {
+function validSnapshot(): FinanceSnapshotWire {
   return {
     asOf: now,
     source: "demo",
@@ -16,13 +16,13 @@ function validSnapshot(): Record<string, any> {
         id: "tx-1",
         accountId: "cheque",
         date: "2026-12-01",
-        amountCents: -1_650_00,
+        amountCents: -165_000,
         category: "Car payment",
         description: "Car payment",
       },
     ],
     commitments: [
-      { id: "commitment-1", label: "Car payment", amountCents: 1_650_00, dueDate: "2026-12-16" },
+      { id: "commitment-1", label: "Car payment", amountCents: 165_000, dueDate: "2026-12-16" },
     ],
     savingsGoal: {
       id: "emergency",
@@ -44,6 +44,12 @@ function validSnapshot(): Record<string, any> {
   };
 }
 
+function withoutKey<T extends object, K extends keyof T>(value: T, key: K): Omit<T, K> {
+  const copy = { ...value };
+  delete (copy as Partial<Record<K, unknown>>)[key];
+  return copy as Omit<T, K>;
+}
+
 describe("financeSnapshotSchema", () => {
   it("parses a valid demo-shaped snapshot", () => {
     const parsed = parseFinanceSnapshot(validSnapshot());
@@ -55,14 +61,14 @@ describe("financeSnapshotSchema", () => {
   });
 
   it("rejects a snapshot without a source", () => {
-    const { source: _removed, ...withoutSource } = validSnapshot();
-
-    expect(() => parseFinanceSnapshot(withoutSource)).toThrow();
+    expect(() => parseFinanceSnapshot(withoutKey(validSnapshot(), "source"))).toThrow();
   });
 
   it("rejects a non-ISO transaction date", () => {
-    const snapshot = validSnapshot() as Record<string, any>;
-    snapshot.transactions[0].date = "13/12/2026";
+    const snapshot: FinanceSnapshotWire = {
+      ...validSnapshot(),
+      transactions: [{ ...validSnapshot().transactions[0]!, date: "13/12/2026" }],
+    };
 
     expect(() => parseFinanceSnapshot(snapshot)).toThrow();
   });
@@ -74,22 +80,23 @@ describe("financeSnapshotSchema", () => {
   });
 
   it("rejects unknown nested account fields", () => {
-    const snapshot = validSnapshot() as Record<string, any>;
-    snapshot.accounts[0].currency = "ZAR";
+    const account = validSnapshot().accounts[0]!;
+    const snapshot: FinanceSnapshotWire = {
+      ...validSnapshot(),
+      accounts: [...validSnapshot().accounts, { ...account, currency: "ZAR" } as FinanceSnapshotWire["accounts"][number]],
+    };
 
     expect(() => parseFinanceSnapshot(snapshot)).toThrow();
   });
 
   it("rejects a non-positive budget", () => {
-    const snapshot = validSnapshot() as Record<string, any>;
-    snapshot.budgetCents = 0;
+    const snapshot: FinanceSnapshotWire = { ...validSnapshot(), budgetCents: 0 };
 
     expect(() => parseFinanceSnapshot(snapshot)).toThrow();
   });
 
   it("rejects an empty account list", () => {
-    const snapshot = validSnapshot() as Record<string, any>;
-    snapshot.accounts = [];
+    const snapshot: FinanceSnapshotWire = { ...validSnapshot(), accounts: [] };
 
     expect(() => parseFinanceSnapshot(snapshot)).toThrow();
   });

@@ -1,3 +1,5 @@
+import "server-only";
+
 import { FinanceProviderError } from "./errors";
 
 export interface RequestOptions {

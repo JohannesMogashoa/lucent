@@ -1,3 +1,5 @@
+import "server-only";
+
 export type FinanceProviderErrorCode =
   | "not_configured"
   | "authentication_failed"

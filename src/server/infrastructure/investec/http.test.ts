@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import { requestJson } from "./http";
-import { FinanceProviderError } from "./errors";
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return {
